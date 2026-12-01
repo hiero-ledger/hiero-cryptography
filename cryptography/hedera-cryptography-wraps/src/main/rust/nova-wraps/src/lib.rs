@@ -82,6 +82,15 @@
 //! point addition treats the key as the identity, so it adds nothing to the joint key.
 //! Native verification applies the same rules. Such a seat is inert no matter who built
 //! the book — which is why address-book validation accepts one at any `u64` weight.
+
+// Every JNI entry point wraps its body in catch_unwind so a panic becomes a false or null
+// return instead of killing the JVM. Those guards are inert under panic = "abort", and the
+// setting lives in one line of Cargo.toml, so fail the build rather than ship them silently
+// disabled. This cannot be a test: cargo forces unwind for the test profile regardless of
+// what release is set to.
+#[cfg(panic = "abort")]
+compile_error!("WRAPS JNI entry points rely on catch_unwind, which is inert under panic=abort");
+
 mod circuit;
 mod constants;
 mod error;

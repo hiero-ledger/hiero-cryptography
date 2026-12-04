@@ -172,6 +172,59 @@ jobs:
           export RUSTUP_TOOLCHAIN
           cargo test --lib --target x86_64-unknown-linux-gnu jni_eth::tests
 
+  rust_unit_tests:
+    name: Rust Unit Tests
+    runs-on: hl-crypto-lin-md
+    steps:
+      - name: Initialize Job
+        uses: PandasWhoCode/initialize-github-job@74303607c68fe88ff9b7bfc05c40ca948fa04b13 # v1.5.0
+        with:
+          egress-policy: audit
+          checkout: "true"
+          checkout-token: "${{ secrets.GITHUB_TOKEN }}"
+          setup-java: "true"
+          java-distribution: temurin
+          java-version: 25.0.2
+          setup-gradle: "true"
+          gradle-cache-read-only: "false"
+
+      - name: Read Rust Version
+        id: rust-version
+        # Test with the Rust version the native libraries are built with
+        run: echo "version=$(grep '^rust=' gradle/toolchain-versions.properties | cut -d= -f2)" >> "${GITHUB_OUTPUT}"
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          toolchain: ${{ steps.rust-version.outputs.version }}
+          build-warnings: warn
+          cache-workspaces: |
+            cryptography/hedera-cryptography-hints -> target
+            cryptography/hedera-cryptography-wraps -> target
+
+      - name: Install Build Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install build-essential
+
+      - name: Prepare patched halo2curves for WRAPS
+        run: ./gradlew -PskipInstallRustToolchains=true :hedera-cryptography-wraps:prepareHalo2curves
+
+      - name: Run hinTS Rust tests
+        working-directory: cryptography/hedera-cryptography-hints
+        run: cargo test --lib
+
+      - name: Run WRAPS Rust tests
+        working-directory: cryptography/hedera-cryptography-wraps
+        # The skipped tests need powers-of-tau files and run a full trusted setup, so they are too slow for this job.
+        run: |
+          cargo test -p novawraps --lib -- \
+            --skip load_public_params \
+            --skip verification_keys_are_deterministic \
+            --skip prepared_key \
+            --skip artifact_sizes \
+            --skip wraps_simulation
+
   build:
     name: Build TSS Crypto Library
     needs:

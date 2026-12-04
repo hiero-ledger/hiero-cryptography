@@ -176,35 +176,35 @@ jobs:
     name: Rust Unit Tests
     runs-on: hl-crypto-lin-md
     steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@20cf305ff2072d973412fa9b1e3a4f227bda3c76 # v2.14.0
+      - name: Initialize Job
+        uses: PandasWhoCode/initialize-github-job@74303607c68fe88ff9b7bfc05c40ca948fa04b13 # v1.5.0
         with:
           egress-policy: audit
-
-      - name: Checkout Code
-        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-
-      - name: Setup Java
-        uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
-        with:
-          distribution: temurin
+          checkout: "true"
+          setup-java: "true"
+          java-distribution: temurin
           java-version: 25.0.2
+          setup-gradle: "true"
+          gradle-cache-read-only: "false"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@4d9f0ba0025fe599b4ebab900eb7f3a1d93ef4c2 # v5.0.0
-        with:
-          cache-read-only: false
+      - name: Read Rust Version
+        id: rust-version
+        # Test with the Rust version the native libraries are built with
+        run: echo "version=$(grep '^rust=' gradle/toolchain-versions.properties | cut -d= -f2)" >> "${GITHUB_OUTPUT}"
 
       - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          toolchain: ${{ steps.rust-version.outputs.version }}
+          build-warnings: warn
+          cache-workspaces: |
+            cryptography/hedera-cryptography-hints -> target
+            cryptography/hedera-cryptography-wraps -> target
+
+      - name: Install Build Tools
         run: |
           sudo apt-get update
           sudo apt-get -y install build-essential
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --profile minimal --default-toolchain none
-          echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
-          # Test with the Rust version the native libraries are built with
-          rust_version="$(grep '^rust=' gradle/toolchain-versions.properties | cut -d= -f2)"
-          echo "RUSTUP_TOOLCHAIN=${rust_version}" >> "${GITHUB_ENV}"
 
       - name: Prepare patched halo2curves for WRAPS
         run: ./gradlew -PskipInstallRustToolchains=true :hedera-cryptography-wraps:prepareHalo2curves

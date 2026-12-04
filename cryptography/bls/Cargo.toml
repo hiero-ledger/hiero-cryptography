@@ -1,0 +1,31 @@
+[package]
+name = "bls"
+version = "0.0.1"
+edition = "2021"
+description = "Library for various BLS APIs"
+categories = ["cryptography"]
+keywords = ["cryptography"]
+
+[lib]
+name = "bls"
+path = "src/main/rust/lib.rs"
+crate-type = ["cdylib"]
+
+
+[profile.bench]
+opt-level = 3
+
+[profile.test]
+opt-level = 3
+
+[profile.release]
+panic = "unwind"
+
+[features]
+
+[dependencies]
+
+# `portable` makes blst compile both its baseline and ADX/BMI2 x86_64 assembly and pick one at run time.
+# Without it, blst compiles only the variant the build machine's CPU supports, and a library built on an
+# ADX-capable machine dies with SIGILL on a host without ADX.
+revm-precompile = { version = "43.0.3", features = ["portable"] }

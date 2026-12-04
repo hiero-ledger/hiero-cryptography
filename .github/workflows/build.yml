@@ -181,6 +181,7 @@ jobs:
         with:
           egress-policy: audit
           checkout: "true"
+          checkout-token: "${{ secrets.GITHUB_TOKEN }}"
           setup-java: "true"
           java-distribution: temurin
           java-version: 25.0.2

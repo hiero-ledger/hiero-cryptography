@@ -55,10 +55,16 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
-      - name: Install go
+      - name: Setup Rust
+        uses: step-security/setup-rust-toolchain@f547b7511b1e8f8d1cda8ef9f27bc365e7761fee # v2.0.0
+        with:
+          toolchain: 1.89.0
+          target: x86_64-apple-darwin
+
+      - name: Setup go
         uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
         with:
-          go-version: "1.24.2"
+          go-version: 1.24.5
 
       - name: Setup Java
         uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
@@ -81,7 +87,7 @@ jobs:
       - name: Upload Local Build Cache Entries
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build-cache-macos
+          name: build-cache-shared-macos
           path: ${{ env.GRADLE_USER_HOME }}/caches/build-cache-1
           retention-days: 1
 
@@ -100,10 +106,24 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
-      - name: Install go
+      - name: Setup Rust
+        uses: step-security/setup-rust-toolchain@f547b7511b1e8f8d1cda8ef9f27bc365e7761fee # v2.0.0
+        with:
+          toolchain: 1.89.0
+          target: aarch64-unknown-linux-gnu
+
+      - name: Setup Zig
+        uses: step-security/setup-zig@1e9fbd457bcc3587b58845344a267f12f151709c # v2.2.2
+        with:
+          version: 0.13.0
+
+      - name: Setup cargo-zigbuild
+        run: cargo install cargo-zigbuild@0.19.5
+
+      - name: Setup go
         uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
         with:
-          go-version: "1.24.2"
+          go-version: 1.24.5
 
       - name: Setup Java
         uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
@@ -116,11 +136,7 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Setup clang-tools (Windows cross-compile)
-        # Make sure 'clang-cl' and 'llvm-lib' are installed for compiling crates with C++ code for Windows
-        # https://github.com/hiero-ledger/hiero-gradle-conventions/issues/97
-        # Also install g++-aarch64-linux-gnu because the compressor build via Rust/Go needs it.
-        # Finally, install mingw that we use to build for Windows target.
+      - name: Setup auto-tools/libtool for native builds
         run: |
           sudo apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 15CF4D18AF4F7421
           sudo add-apt-repository deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-19 main
@@ -137,12 +153,12 @@ jobs:
           sudo apt-get -y install xsltproc
 
       - name: Build Native Linux / Windows
-        run: ./gradlew cargoBuildX86Linux cargoBuildAarch64Linux cargoBuildX86Windows buildLibsodiumLinuxAmd64 buildLibsodiumLinuxArm64  buildLibsodiumWindowsAmd64 buildSecp256k1LinuxAmd64 buildSecp256k1LinuxArm64  buildSecp256k1WindowsAmd64 buildXKCPLinuxAmd64 buildXKCPLinuxArm64 buildXKCPWindowsAmd64
+        run: ./gradlew cargoBuildX86Linux cargoBuildAarch64Linux buildLibsodiumLinuxAmd64 buildLibsodiumLinuxArm64  buildLibsodiumWindowsAmd64 buildSecp256k1LinuxAmd64 buildSecp256k1LinuxArm64  buildSecp256k1WindowsAmd64 buildXKCPLinuxAmd64 buildXKCPLinuxArm64 buildXKCPWindowsAmd64
 
       - name: Upload Local Build Cache Entries
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build-cache-linux-win
+          name: build-cache-shared-linux-win
           path: ${{ env.GRADLE_USER_HOME }}/caches/build-cache-1
           retention-days: 1
 
@@ -222,7 +238,7 @@ jobs:
           sudo apt-get -y install build-essential
 
       - name: Prepare patched halo2curves for WRAPS
-        run: ./gradlew -PskipInstallRustToolchains=true :hedera-cryptography-wraps:prepareHalo2curves
+        run: ./gradlew :hedera-cryptography-wraps:prepareHalo2curves
 
       - name: Run hinTS Rust tests
         working-directory: cryptography/hedera-cryptography-hints
@@ -274,22 +290,21 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          pattern: build-cache-*
+          pattern: build-cache-shared-*
 
       - name: Merge Build Cache
         run: |
           cd "$GRADLE_USER_HOME/caches"
-          cp build-cache-macos/* build-cache-1
-          cp build-cache-linux-win/* build-cache-1
+          cp build-cache-shared-*/* build-cache-1
 
       - name: Build software
-        run: ./gradlew -PskipInstallRustToolchains=true assemble
+        run: ./gradlew assemble
 
       - name: Code Quality Checks
-        run: ./gradlew -PskipInstallRustToolchains=true qualityCheck --continue
+        run: ./gradlew qualityCheck --continue
 
       - name: Gradle Unit Test
-        run: ${CG_EXEC} ./gradlew -PskipInstallRustToolchains=true test :aggregation:testCodeCoverageReport --continue
+        run: ${CG_EXEC} ./gradlew test :aggregation:testCodeCoverageReport --continue
 
       - name: Publish Unit Test Results
         uses: step-security/publish-unit-test-result-action@914f0f642c242f38335a491805adfc9bd64b1cbb # v2.21.1
@@ -339,14 +354,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
-          pattern: build-cache-*
+          pattern: build-cache-shared-*
 
       - name: Merge Build Cache
         run: |
           cd "$GRADLE_USER_HOME/caches"
-          cp build-cache-macos/* build-cache-1
-          cp build-cache-linux-win/* build-cache-1
+          cp build-cache-shared-*/* build-cache-1
 
       - name: Gradle Unit Test
-        # We do -PskipInstallRustToolchains=true, because all cargoBuild task results are taken FROM-CACHE
-        run: ./gradlew test -PskipInstallRustToolchains=true --continue
+        # We do, because all cargoBuild task results are taken FROM-CACHE
+        run: ./gradlew test --continue

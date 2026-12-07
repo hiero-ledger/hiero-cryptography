@@ -5,27 +5,24 @@ import java.io.File
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.internal.file.FileOperations
 import org.gradle.api.logging.LogLevel
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
-import org.gradle.nativeplatform.OperatingSystemFamily.MACOS
-import org.gradle.nativeplatform.OperatingSystemFamily.WINDOWS
+import org.gradle.nativeplatform.OperatingSystemFamily.LINUX
 import org.gradle.process.ExecOperations
-import org.hiero.cryptography.gradle.extensions.CargoExtension
 import org.hiero.cryptography.gradle.extensions.CargoToolchain
 
 @CacheableTask
-abstract class CargoBuildTask : CargoVersions, DefaultTask() {
+abstract class CargoBuildTask : DefaultTask() {
 
     @get:Input abstract val libname: Property<String>
     @get:Input abstract val appname: Property<String>
@@ -36,8 +33,8 @@ abstract class CargoBuildTask : CargoVersions, DefaultTask() {
 
     @get:Input abstract val toolchain: Property<CargoToolchain>
 
-    @get:Internal // the toolchain versions are tracked as input
-    abstract val rustInstallFolder: DirectoryProperty
+    /** Track Rust versions as inputs */
+    @get:Input abstract val rustVersion: Property<String>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -51,15 +48,11 @@ abstract class CargoBuildTask : CargoVersions, DefaultTask() {
 
     @get:Inject protected abstract val exec: ExecOperations
 
-    @get:Inject protected abstract val files: FileOperations
+    @get:Inject protected abstract val files: FileSystemOperations
 
     @TaskAction
     fun build() {
-        val buildsForWindows = toolchain.get().os == WINDOWS
-        val buildsForMacosOnMacos =
-            toolchain.get().os == MACOS && toolchain.get().os == CargoExtension.hostOs()
-
-        buildForTarget(buildsForWindows, buildsForMacosOnMacos)
+        buildForTarget(toolchain.get().os == LINUX)
 
         val profile = if (release.get()) "release" else "debug"
         val cargoOutputDir =
@@ -90,55 +83,18 @@ abstract class CargoBuildTask : CargoVersions, DefaultTask() {
                 from(cargoOutputDir)
                 into(destinationDirectory.dir(targetFolder))
 
-                include("${appname.get()}")
+                include(appname.get())
                 include("${appname.get()}.exe")
             }
         }
     }
 
-    private fun buildForTarget(buildsForWindows: Boolean, buildsForMacosOnMacos: Boolean) {
-        val rustupHome = rustInstallFolder.dir("rustup").get().asFile.absolutePath
-        val cargoHome = rustInstallFolder.dir("cargo").get().asFile
-        val zigPath = rustInstallFolder.file("zig/zig").get().asFile.absolutePath
-        val buildCommand = if (buildsForWindows || buildsForMacosOnMacos) "build" else "zigbuild"
-
+    private fun buildForTarget(buildsForLinux: Boolean) {
+        val buildCommand = if (buildsForLinux) "build" else "zigbuild"
         exec.exec {
             workingDir = cargoToml.get().asFile.parentFile
 
-            environment("RUSTUP_HOME", rustupHome)
-            environment("CARGO_HOME", cargoHome)
-            environment("CARGO_ZIGBUILD_ZIG_PATH", zigPath)
-
-            commandLine =
-                listOf(
-                    File(cargoHome, "bin/cargo").absolutePath,
-                    "+${rustVersion.get()}",
-                    buildCommand,
-                    "--target=${toolchain.get().target}",
-                )
-
-            if (buildsForWindows) {
-                // See https://github.com/Jake-Shadle/xwin/blob/main/xwin.dockerfile
-                val xwinFolder = rustInstallFolder.dir("xwin").get().asFile.absolutePath
-                val rustupToolchains = rustInstallFolder.dir("rustup/toolchains").get().asFile
-                val rustLld = rustupToolchains.walk().filter { it.name == "rust-lld" }.single()
-
-                val clFlags =
-                    "-Wno-unused-command-line-argument -fuse-ld=lld-link /vctoolsdir $xwinFolder/crt /winsdkdir $xwinFolder/sdk"
-                environment("CC_x86_64_pc_windows_msvc", "clang-cl")
-                environment("CXX_x86_64_pc_windows_msvc", "clang-cl")
-                environment("AR_x86_64_pc_windows_msvc", "llvm-lib")
-                environment("WINEDEBUG", "-all")
-                environment("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER", "wine")
-                environment("CL_FLAGS", clFlags)
-                environment("CFLAGS_x86_64_pc_windows_msvc", clFlags)
-                environment("CXXFLAGS_x86_64_pc_windows_msvc", clFlags)
-                environment("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER", rustLld.absolutePath)
-                environment(
-                    "RUSTFLAGS",
-                    "-Lnative=$xwinFolder/crt/lib/x86_64 -Lnative=$xwinFolder/sdk/lib/um/x86_64 -Lnative=$xwinFolder/sdk/lib/ucrt/x86_64",
-                )
-            }
+            commandLine = listOf("cargo", buildCommand, "--target=${toolchain.get().target}")
 
             if (release.get()) {
                 args("--release")

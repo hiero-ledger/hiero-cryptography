@@ -8,6 +8,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.TaskContainer
+import org.gradle.kotlin.dsl.assign
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.nativeplatform.MachineArchitecture.ARM64
@@ -18,7 +19,7 @@ import org.gradle.nativeplatform.OperatingSystemFamily.MACOS
 import org.gradle.nativeplatform.OperatingSystemFamily.WINDOWS
 import org.hiero.gradle.environment.EnvAccess
 import org.hiero.cryptography.gradle.tasks.CargoBuildTask
-import org.hiero.cryptography.gradle.tasks.CargoVersions
+import org.hiero.gradle.services.TaskLockService
 
 @Suppress("LeakingThis")
 abstract class CargoExtension {
@@ -38,14 +39,13 @@ abstract class CargoExtension {
     @get:Inject protected abstract val sourceSets: SourceSetContainer
 
     init {
-        @Suppress("UnstableApiUsage") val rootDir = project.isolated.rootProject.projectDirectory
-        val versions = EnvAccess.toolchainVersions(rootDir, providers, project.objects)
-
-        tasks.withType<CargoVersions>().configureEach {
+        val rustLock = project.gradle.sharedServices.registerIfAbsent("rustLock", TaskLockService::class.java) {
+            maxParallelUsages = 1
+        }
+        val versions = EnvAccess.toolchainVersions(layout.settingsDirectory, providers, project.objects)
+        tasks.withType<CargoBuildTask>().configureEach {
+            if (EnvAccess.isCiServer(project.providers)) { usesService(rustLock) }
             rustVersion.convention(versions.getting("rust"))
-            cargoZigbuildVersion.convention(versions.getting("cargo-zigbuild"))
-            zigVersion.convention(versions.getting("zig"))
-            xwinVersion.convention(versions.getting("xwin"))
         }
 
         // By default, assume we only build a library:
@@ -57,15 +57,9 @@ abstract class CargoExtension {
     }
 
     fun targets(vararg targets: CargoToolchain) {
-        val installTask = ":installCargoToolchains" // in root project
-        @Suppress("UnstableApiUsage")
-        val installDir = project.isolated.rootProject.projectDirectory.dir("build/rust-toolchains")
-
         val ci = providers.environmentVariable("CI")
         val packageAllTargets =
             providers.gradleProperty("packageAllTargets").orElse(ci).getOrElse("false").toBoolean()
-        val skipInstall =
-            providers.gradleProperty("skipInstallRustToolchains").getOrElse("false").toBoolean()
 
         targets.forEach { target ->
             val targetBuildTask =
@@ -74,10 +68,6 @@ abstract class CargoExtension {
                 ) {
                     group = "rust"
                     description = "Build library ($target)"
-
-                    if (!skipInstall) {
-                        dependsOn(installTask)
-                    }
 
                     toolchain.convention(target)
                     sourcesDirectory.convention(layout.projectDirectory.dir("src/main/rust"))
@@ -90,7 +80,6 @@ abstract class CargoExtension {
                     appname.convention(this@CargoExtension.appname)
                     javaPackage.convention(this@CargoExtension.javaPackage)
                     release.convention(this@CargoExtension.release)
-                    rustInstallFolder.convention(installDir)
                 }
 
             if (packageAllTargets || isHostTarget(target)) {

@@ -12,6 +12,8 @@ tasks.register<CargoToolchainInstallTask>("installCargoToolchains") {
     description = "Installs Rust and toolchain components required for cross-compilation"
 
     val versions = EnvAccess.toolchainVersions(layout.projectDirectory, providers, objects)
+    val ci = providers.environmentVariable("CI")
+
     rustVersion.convention(versions.getting("rust").orElse(errorMissingVersion("rust")))
     cargoZigbuildVersion.convention(
         versions.getting("cargo-zigbuild").orElse(errorMissingVersion("cargo-zigbuild"))
@@ -23,7 +25,7 @@ tasks.register<CargoToolchainInstallTask>("installCargoToolchains") {
     hostOperatingSystem.set(CargoExtension.hostOs())
     hostArchitecture.set(CargoExtension.hostArch())
     packageAllTargets.set(
-        providers.gradleProperty("packageAllTargets").getOrElse("false").toBoolean()
+        providers.gradleProperty("packageAllTargets").orElse(ci).getOrElse("false").toBoolean()
     )
 
     toolchains.convention(CargoToolchain.entries)

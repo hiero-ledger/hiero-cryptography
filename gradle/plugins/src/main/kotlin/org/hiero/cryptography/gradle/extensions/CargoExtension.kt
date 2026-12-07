@@ -61,8 +61,9 @@ abstract class CargoExtension {
         @Suppress("UnstableApiUsage")
         val installDir = project.isolated.rootProject.projectDirectory.dir("build/rust-toolchains")
 
+        val ci = providers.environmentVariable("CI")
         val packageAllTargets =
-            providers.gradleProperty("packageAllTargets").getOrElse("false").toBoolean()
+            providers.gradleProperty("packageAllTargets").orElse(ci).getOrElse("false").toBoolean()
         val skipInstall =
             providers.gradleProperty("skipInstallRustToolchains").getOrElse("false").toBoolean()
 

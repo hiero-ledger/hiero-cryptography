@@ -13,7 +13,7 @@ use revm_precompile::interface::EthPrecompileResult;
 use revm_precompile::interface::PrecompileHalt;
 use revm_precompile::interface::EthPrecompileOutput;
 
-// These definitions must match the same constants in BLS.java.
+// These definitions must match the same constants in EIP2537Bridge.java.
 const BLS12_G1ADD_OPERATION_SHIM_VALUE: u8 = 1;
 const BLS12_G1MULTIEXP_OPERATION_SHIM_VALUE: u8 = 2;
 const BLS12_G2ADD_OPERATION_SHIM_VALUE: u8 = 3;

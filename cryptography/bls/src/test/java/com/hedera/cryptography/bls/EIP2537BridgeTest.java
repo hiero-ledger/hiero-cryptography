@@ -79,7 +79,7 @@ public class EIP2537BridgeTest {
     }
 
     @Test
-    void testG2Add() throws Throwable {
+    void testG2Mul() throws Throwable {
         byte[] input = concat(
                 EIP2537Constants.pointAndScalar(EIP2537Constants.G2_EIP2537, BigInteger.ONE),
                 EIP2537Constants.pointAndScalar(EIP2537Constants.G2_EIP2537, BigInteger.TWO),
@@ -109,7 +109,7 @@ public class EIP2537BridgeTest {
     }
 
     @Test
-    void testG2Mul() throws Throwable {
+    void testG2Add() throws Throwable {
         byte[] input = concat(EIP2537Constants.G2_EIP2537, EIP2537Constants.G2_EIP2537);
 
         byte[] output = new byte[256];

@@ -8,7 +8,6 @@ plugins {
     id("org.hiero.cryptography.gradle.feature.rust")
     id("org.hiero.gradle.feature.test-multios")
     id("org.hiero.gradle.feature.benchmark")
-    id("org.hiero.cryptography.gradle.feature.download-wraps")
 }
 
 cargo {

@@ -12,7 +12,7 @@ tasks.register<CargoToolchainInstallTask>("installCargoToolchains") {
     description = "Installs Rust and toolchain components required for cross-compilation"
 
     val versions = EnvAccess.toolchainVersions(layout.projectDirectory, providers, objects)
-    val ci = providers.environmentVariable("CI")
+    val ci = EnvAccess.isCiServer(providers)
 
     rustVersion.convention(versions.getting("rust").orElse(errorMissingVersion("rust")))
     cargoZigbuildVersion.convention(
@@ -25,13 +25,13 @@ tasks.register<CargoToolchainInstallTask>("installCargoToolchains") {
     hostOperatingSystem.set(CargoExtension.hostOs())
     hostArchitecture.set(CargoExtension.hostArch())
     packageAllTargets.set(
-        providers.gradleProperty("packageAllTargets").orElse(ci).getOrElse("false").toBoolean()
+        providers.gradleProperty("packageAllTargets").map { it.toBoolean() }.getOrElse(ci)
     )
 
     toolchains.convention(CargoToolchain.entries)
     destinationDirectory.convention(layout.buildDirectory.dir("rust-toolchains"))
 
-    if (EnvAccess.isCiServer(providers)) {
+    if (ci) {
         // Disable, due to 'Could not load entry ... from remote build cache: Read timed out'
         outputs.cacheIf { false }
     }

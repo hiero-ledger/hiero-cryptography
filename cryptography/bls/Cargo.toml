@@ -28,4 +28,4 @@ panic = "unwind"
 # `portable` makes blst compile both its baseline and ADX/BMI2 x86_64 assembly and pick one at run time.
 # Without it, blst compiles only the variant the build machine's CPU supports, and a library built on an
 # ADX-capable machine dies with SIGILL on a host without ADX.
-revm-precompile = { version = "43.0.3", features = ["portable"] }
+blst = { version = "0.3.17", features = ["portable"] }

@@ -2,6 +2,9 @@
 
 Java FFM bindings for various BLS APIs.
 
-## EIP2537Bridge
+## BLSBridge
 
-Implements an eip2537PerformOperation API that is similar to the API provided by the Besu gnark library.
+Implements BLS12-381 operations as defined in EIP-2537.
+
+The implementation is refactored from the revm-precompile source code available at
+https://github.com/bluealloy/revm under the MIT License.

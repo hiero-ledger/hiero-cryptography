@@ -8,4 +8,10 @@
 #[cfg(panic = "abort")]
 compile_error!("entry points rely on catch_unwind, which is inert under panic=abort");
 
-pub mod eip2537;
+pub mod bls;
+mod g2_add;
+mod common;
+mod g1_msm;
+mod g2_msm;
+mod map_fp_to_g1;
+mod map_fp2_to_g2;

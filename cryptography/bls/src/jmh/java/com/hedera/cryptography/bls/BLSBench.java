@@ -29,12 +29,10 @@ import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
-/// Compare our revm_precompile-based Rust/FFM library with the Besu gnark Go/JNA library.
-/// Output/error arrays are on purpose allocated in the @Benchmark methods to replicate
+/// Compare our blst-based Rust/FFM library with the Besu gnark Go/JNA library.
+/// Output arrays are on purpose allocated in the @Benchmark methods to replicate
 /// the code pattern found at com.hedera.services.bdd.suites.clpr.ethereum.BlsSigner,
 /// so that we compare apples to apples. And we benchmark all the operations it uses.
-/// Also, we pass null for the gasUsed segment. Note that the gnark library doesn't even
-/// support reporting the gasUsed. Our library skips reporting it if it's null.
 @SuppressWarnings("unused")
 @State(Scope.Benchmark)
 @Fork(3)
@@ -42,10 +40,10 @@ import org.openjdk.jmh.runner.options.OptionsBuilder;
 @Measurement(iterations = 5)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @BenchmarkMode(Mode.Throughput)
-public class EIP2537Bench {
+public class BLSBench {
     private static final int INVOCATIONS = 1000;
 
-    private static final EIP2537Bridge INSTANCE = EIP2537Bridge.getInstance();
+    private static final BLSBridge BLS = BLSBridge.getInstance();
 
     @State(Scope.Thread)
     public static class Eip2537State {
@@ -81,16 +79,7 @@ public class EIP2537Bench {
             final int[] outputLen = {g1.length};
             final byte[] err = new byte[256];
             final int[] errLen = new int[] {err.length};
-            INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_MAP_FP_TO_G1_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(fp),
-                    fp.length,
-                    MemorySegment.ofArray(g1),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null);
+            BLS.mapFpToG1(MemorySegment.ofArray(fp), MemorySegment.ofArray(g1));
 
             return g1;
         }
@@ -102,16 +91,7 @@ public class EIP2537Bench {
             final int[] outputLen = {g2.length};
             final byte[] err = new byte[256];
             final int[] errLen = new int[] {err.length};
-            INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_MAP_FP2_TO_G2_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(fp2),
-                    fp2.length,
-                    MemorySegment.ofArray(g2),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null);
+            BLS.mapFp2ToG2(MemorySegment.ofArray(fp2), MemorySegment.ofArray(g2));
 
             return g2;
         }
@@ -157,24 +137,11 @@ public class EIP2537Bench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void revm_fpToG1(final Eip2537State state, final Blackhole blackhole) {
+    public void hiero_fpToG1(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
             final byte[] output = new byte[256];
-            final int[] outputLen = {output.length};
-
-            final byte[] err = new byte[256];
-            final int[] errLen = new int[] {err.length};
-
-            blackhole.consume(INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_MAP_FP_TO_G1_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(state.randomFp[i]),
-                    state.randomFp[i].length,
-                    MemorySegment.ofArray(output),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null));
+            BLS.mapFpToG1(MemorySegment.ofArray(state.randomFp[i]), MemorySegment.ofArray(output));
+            blackhole.consume(output);
         }
     }
 
@@ -199,24 +166,11 @@ public class EIP2537Bench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void revm_fp2ToG2(final Eip2537State state, final Blackhole blackhole) {
+    public void hiero_fp2ToG2(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
             final byte[] output = new byte[256];
-            final int[] outputLen = {output.length};
-
-            final byte[] err = new byte[256];
-            final int[] errLen = new int[] {err.length};
-
-            blackhole.consume(INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_MAP_FP2_TO_G2_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(state.randomFp2[i]),
-                    state.randomFp2[i].length,
-                    MemorySegment.ofArray(output),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null));
+            BLS.mapFp2ToG2(MemorySegment.ofArray(state.randomFp2[i]), MemorySegment.ofArray(output));
+            blackhole.consume(output);
         }
     }
 
@@ -241,24 +195,11 @@ public class EIP2537Bench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void revm_g2Add(final Eip2537State state, final Blackhole blackhole) {
+    public void hiero_g2Add(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
             final byte[] output = new byte[256];
-            final int[] outputLen = {output.length};
-
-            final byte[] err = new byte[256];
-            final int[] errLen = new int[] {err.length};
-
-            blackhole.consume(INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_G2ADD_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(state.randomG2Pairs[i]),
-                    state.randomG2Pairs[i].length,
-                    MemorySegment.ofArray(output),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null));
+            BLS.g2Add(MemorySegment.ofArray(state.randomG2Pairs[i]), MemorySegment.ofArray(output));
+            blackhole.consume(output);
         }
     }
 
@@ -283,24 +224,11 @@ public class EIP2537Bench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void revm_g1Msm(final Eip2537State state, final Blackhole blackhole) {
+    public void hiero_g1Msm(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
             final byte[] output = new byte[256];
-            final int[] outputLen = {output.length};
-
-            final byte[] err = new byte[256];
-            final int[] errLen = new int[] {err.length};
-
-            blackhole.consume(INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_G1MULTIEXP_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(state.randomG1ScalarPairs[i]),
-                    state.randomG1ScalarPairs[i].length,
-                    MemorySegment.ofArray(output),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null));
+            BLS.g1Msm(MemorySegment.ofArray(state.randomG1ScalarPairs[i]), MemorySegment.ofArray(output));
+            blackhole.consume(output);
         }
     }
 
@@ -325,24 +253,11 @@ public class EIP2537Bench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void revm_g2Msm(final Eip2537State state, final Blackhole blackhole) {
+    public void hiero_g2Msm(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
             final byte[] output = new byte[256];
-            final int[] outputLen = {output.length};
-
-            final byte[] err = new byte[256];
-            final int[] errLen = new int[] {err.length};
-
-            blackhole.consume(INSTANCE.eip2537PerformOperation(
-                    EIP2537Bridge.BLS12_G2MULTIEXP_OPERATION_SHIM_VALUE,
-                    MemorySegment.ofArray(state.randomG2ScalarPairs[i]),
-                    state.randomG2ScalarPairs[i].length,
-                    MemorySegment.ofArray(output),
-                    MemorySegment.ofArray(outputLen),
-                    MemorySegment.ofArray(err),
-                    MemorySegment.ofArray(errLen),
-                    Long.MAX_VALUE,
-                    null));
+            BLS.g2Msm(MemorySegment.ofArray(state.randomG2ScalarPairs[i]), MemorySegment.ofArray(output));
+            blackhole.consume(output);
         }
     }
 
@@ -381,7 +296,7 @@ public class EIP2537Bench {
 
     public static void main(String[] args) throws Exception {
         Options opt = new OptionsBuilder()
-                .include(EIP2537Bench.class.getSimpleName())
+                .include(BLSBench.class.getSimpleName())
                 .addProfiler(GCProfiler.class)
                 .build();
 

@@ -10,8 +10,6 @@ cargo { libname = "bls" }
 
 testModuleInfo {
     requires("org.junit.jupiter.api")
-
-    // requires("org.junit.jupiter.params")
 }
 
 jmhModuleInfo {

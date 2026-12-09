@@ -3,17 +3,18 @@ package com.hedera.cryptography.bls;
 
 import java.math.BigInteger;
 
-/**
- * EIP-2537 test vectors for BLS12-381 G1 and G2 point decompression.
- * Source: EIP-2537 spec and add_G2_bls.json asset test vectors.
- */
-class EIP2537Constants {
+class BLSConstants {
 
     /// Expected EIP-2537 G1 output (128 bytes): [16 zeros | x 48 BE | 16 zeros | y 48 BE].
     static final byte[] G1_EIP2537 = fromHex("0000000000000000000000000000000017f1d3a73197d7942695638c4fa9ac0"
             + "fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6"
             + "bb0000000000000000000000000000000008b3f481e3aaa0f1a09e30ed741d8"
             + "ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1");
+
+    static final byte[] G1_NOT_ON_CURVE = fromHex("00000000000000000000000000000000112b98340eee2777cc3c14163dea3ec9"
+            + "7977ac3dc5c70da32e6e87578f44912e902ccef9efe28d4a78b8999dfbca9426"
+            + "0000000000000000000000000000000008b3f481e3aaa0f1a09e30ed741d8ae4"
+            + "fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1");
 
     /// Expected EIP-2537 G2 output (256 bytes):
     /// [16 zeros | x.c0 48 BE | 16 zeros | x.c1 48 BE | 16 zeros | y.c0 48 BE | 16 zeros | y.c1 48 BE].
@@ -26,6 +27,15 @@ class EIP2537Constants {
             + "01000000000000000000000000000000000606c4a02ea734cc32acd2b02bc28b"
             + "99cb3e287e85a763af267492ab572e99ab3f370d275cec1da1aaa9075ff05f79be");
 
+    static final byte[] G2_NOT_ON_CURVE = fromHex("00000000000000000000000000000000103121a2ceaae586d240843a39896732"
+            + "5f8eb5a93e8fea99b62b9f88d8556c80dd726a4b30e84a36eeabaf3592937f27"
+            + "0000000000000000000000000000000013e02b6052719f607dacd3a088274f65"
+            + "596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e"
+            + "000000000000000000000000000000000ce5d527727d6e118cc9cdc6da2e351a"
+            + "adfd9baa8cbdd3a76d429a695160d12c923ac9cc3baca289e193548608b82801"
+            + "000000000000000000000000000000000606c4a02ea734cc32acd2b02bc28b99"
+            + "cb3e287e85a763af267492ab572e99ab3f370d275cec1da1aaa9075ff05f79be");
+
     private static byte[] fromHex(String hex) {
         int len = hex.length();
         byte[] data = new byte[len / 2];
@@ -34,14 +44,6 @@ class EIP2537Constants {
         }
         return data;
     }
-
-    static final byte[] G1_ADD_RESULT = new byte[] {
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 114, -53, -22, -112, 77, 103, 70, -120, 8, -56, -21, 80, -87,
-        69, 12, -105, 33, -37, 48, -111, 40, 1, 37, 67, -112, 45, 10, -61, 88, -90, 42, -30, -113, 117, -69, -113, 28,
-        124, 66, -61, -102, -116, 85, 41, -65, 15, 78, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 106, -99,
-        -116, -85, -58, 115, -93, 34, -3, -90, 115, 119, -99, -114, 56, 34, -70, 62, -53, -122, 112, -28, 97, -9, 59,
-        -71, 2, 29, 95, -41, 106, 76, 86, -39, -44, -51, 22, -67, 27, -70, -122, -120, 25, 121, 116, -99, 40
-    };
 
     static final byte[] G2_ADD_RESULT = new byte[] {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 56, 83, 57, 87, -43, 64, -87, -46, 55, 15, 23, -52, 126,
@@ -103,9 +105,6 @@ class EIP2537Constants {
         101, 37, 81, -31, 34, 25, 37, 43, -86, -54, -79, 1, 118, -113, -58, 101, 19, 9, 69, 14, 73, -57, -45, -69, 82,
         -73, 84, 127, 33, -115, 18, -34, 100, -106, 26, -89, -16, 89, 2, 91, -114, 12, -75
     };
-
-    static final byte[] PAIRING_RESULT =
-            new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
     static final byte[] FP_TO_G1_RESULT = new byte[] {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, -68, -112, 35, 116, -24, 65, 97, 114, -51, -53, -22, 111,

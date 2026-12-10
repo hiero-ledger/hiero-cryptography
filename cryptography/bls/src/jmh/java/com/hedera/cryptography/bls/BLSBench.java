@@ -139,7 +139,7 @@ public class BLSBench {
     @OperationsPerInvocation(INVOCATIONS)
     public void hiero_fpToG1(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
-            final byte[] output = new byte[256];
+            final byte[] output = new byte[128];
             BLS.mapFpToG1(MemorySegment.ofArray(state.randomFp[i]), MemorySegment.ofArray(output));
             blackhole.consume(output);
         }
@@ -226,7 +226,7 @@ public class BLSBench {
     @OperationsPerInvocation(INVOCATIONS)
     public void hiero_g1Msm(final Eip2537State state, final Blackhole blackhole) {
         for (int i = 0; i < INVOCATIONS; i++) {
-            final byte[] output = new byte[256];
+            final byte[] output = new byte[128];
             BLS.g1Msm(MemorySegment.ofArray(state.randomG1ScalarPairs[i]), MemorySegment.ofArray(output));
             blackhole.consume(output);
         }

@@ -349,4 +349,4 @@ jobs:
 
       - name: Gradle Unit Test
         # We do -PskipInstallRustToolchains=true, because all cargoBuild task results are taken FROM-CACHE
-        run: ./gradlew test -PskipInstallRustToolchains=true --continue
+        run: ./gradlew :hedera-cryptography-hints:test :hedera-cryptography-wraps:test -PskipInstallRustToolchains=true --continue

@@ -16,4 +16,5 @@ dependencies.constraints {
     api("org.hyperledger.besu:secp256k1:1.4.2") {
         because("org.hyperledger.besu.nativelib.secp256k1")
     }
+    api("org.hyperledger.besu:gnark:2.0.0")
 }

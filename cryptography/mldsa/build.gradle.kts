@@ -134,7 +134,9 @@ abstract class BuildMldsaTask : DefaultTask() {
         // The output dir w/o the os/arch/ path to print everything we have so far:
         val resourcesDir = outputDir.get().file("..").asFile.absolutePath
         println("Destination listing so far: $resourcesDir")
-        execOps.exec { commandLine("find", resourcesDir, "-type", "f", "-exec", "ls", "-l", "{}", "+") }
+        execOps.exec {
+            commandLine("find", resourcesDir, "-type", "f", "-exec", "ls", "-l", "{}", "+")
+        }
         println("-----")
     }
 }

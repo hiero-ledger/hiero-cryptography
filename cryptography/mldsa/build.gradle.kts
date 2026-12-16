@@ -27,7 +27,8 @@ tasks.test {
 
 val mldsaNativeDir = layout.projectDirectory.dir("build/mldsa-native")
 val cCodeDir = layout.projectDirectory.dir("src/main/c")
-val libOutputDir = layout.buildDirectory.dir("mldsa-native-output")
+val libBuildDir = layout.buildDirectory.dir("mldsa-native-output")
+val libOutputDir = layout.buildDirectory.dir("mldsa-native-resources")
 
 tasks.register<GitClone>("cloneMldsaNative") {
     url = "https://github.com/pq-code-package/mldsa-native.git"
@@ -53,10 +54,16 @@ abstract class BuildMldsaTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val libraryDir: DirectoryProperty
 
+    /// `os` string. Relevant for Windows target to rename .so to .dll, see below.
+    @get:Input abstract val os: Property<String>
+
     /// A directory with C source code
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val cDir: DirectoryProperty
+
+    /// Where gcc writes .so/.dylib
+    @get:Internal abstract val buildDirProperty: DirectoryProperty
 
     /// MLDSA level, such as 44, or 65, or 87.
     @get:Input abstract val level: Property<String>
@@ -78,6 +85,9 @@ abstract class BuildMldsaTask : DefaultTask() {
 
     @TaskAction
     fun action() {
+        var buildDir = buildDirProperty.get()
+        files.mkdir(buildDir)
+
         val targetDir = outputDir.get().dir(outputPath.get())
         files.mkdir(targetDir)
 
@@ -98,7 +108,7 @@ abstract class BuildMldsaTask : DefaultTask() {
                     "${cDir.get().asFile.absolutePath}/mldsa_native_wrapper.c",
                     "${libraryDir.get().asFile.absolutePath}/mldsa/mldsa_native_asm.S",
                     "-o",
-                    "${targetDir.asFile.absolutePath}/mldsa${level.get()}.${ext.get()}",
+                    "${buildDir.asFile.absolutePath}/mldsa${level.get()}.${ext.get()}",
                 )
 
             if (cc.get().contains("mingw")) {
@@ -109,10 +119,26 @@ abstract class BuildMldsaTask : DefaultTask() {
             commandLine(cmd)
         }
 
+        println("Copy * from $buildDir/ to $targetDir/")
+        files.mkdir(targetDir)
+        files.sync {
+            from(buildDir)
+            into(targetDir)
+
+            // include(filename)
+
+            eachFile { println("   Copying: $displayName") }
+
+            // mingw ends up writing a .dll binary into a .so file, so we rename it.
+            // Note that the binary itself is an actual, MZ-prefixed Window dynamic library.
+            rename { name -> if (os.get() == "windows") name.replace(".so", ".dll") else name }
+        }
+        println("Finished copying files.")
+
         // The output dir w/o the os/arch/ path to print everything we have so far:
         val resourcesDir = outputDir.get().file("..").asFile.absolutePath
         println("Destination listing so far: $resourcesDir")
-        execOps.exec { commandLine("ls", "-lR", resourcesDir) }
+        execOps.exec { commandLine("find", resourcesDir) }
         println("-----")
     }
 }
@@ -170,7 +196,9 @@ targets.forEach { target ->
             tasks.register<BuildMldsaTask>(name) {
                 libraryDir =
                     tasks.named<GitClone>("cloneMldsaNative").flatMap { it.localCloneDirectory }
+                os = target.os
                 cDir = cCodeDir
+                buildDirProperty = libBuildDir.get().dir("mlsda${lev}/${target.os}-${target.arch}")
                 level = lev
                 cc = target.cc
                 outputDir = libOutputDir.get().dir("mlsda${lev}/${target.os}-${target.arch}")

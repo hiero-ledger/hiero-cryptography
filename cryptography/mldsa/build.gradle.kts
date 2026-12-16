@@ -26,6 +26,7 @@ tasks.test {
 }
 
 val mldsaNativeDir = layout.projectDirectory.dir("build/mldsa-native")
+val cCodeDir = layout.projectDirectory.dir("src/main/c")
 val libOutputDir = layout.buildDirectory.dir("mldsa-native-output")
 
 tasks.register<GitClone>("cloneMldsaNative") {
@@ -51,6 +52,11 @@ abstract class BuildMldsaTask : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val libraryDir: DirectoryProperty
+
+    /// A directory with C source code
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val cDir: DirectoryProperty
 
     /// MLDSA level, such as 44, or 65, or 87.
     @get:Input abstract val level: Property<String>
@@ -89,7 +95,7 @@ abstract class BuildMldsaTask : DefaultTask() {
                     "-DMLD_CONFIG_USE_NATIVE_BACKEND_FIPS202",
                     "-DMLD_CONFIG_NAMESPACE_PREFIX=mldsa",
                     "-I${libraryDir.get().asFile.absolutePath}/mldsa",
-                    "src/main/c/mldsa_native_wrapper.c",
+                    "${cDir.get().asFile.absolutePath}/mldsa_native_wrapper.c",
                     "${libraryDir.get().asFile.absolutePath}/mldsa/mldsa_native_asm.S",
                     "-o",
                     "${targetDir.asFile.absolutePath}/mldsa${level.get()}.${ext.get()}",
@@ -164,6 +170,7 @@ targets.forEach { target ->
             tasks.register<BuildMldsaTask>(name) {
                 libraryDir =
                     tasks.named<GitClone>("cloneMldsaNative").flatMap { it.localCloneDirectory }
+                cDir = cCodeDir
                 level = lev
                 cc = target.cc
                 outputDir = libOutputDir.get().dir("mlsda${lev}/${target.os}-${target.arch}")

@@ -77,7 +77,7 @@ abstract class BuildMldsaTask : DefaultTask() {
 
         execOps.exec {
             val cmd =
-                listOf(
+                mutableListOf(
                     cc.get(),
                     "-O3",
                     "-std=c90",
@@ -94,6 +94,11 @@ abstract class BuildMldsaTask : DefaultTask() {
                     "-o",
                     "${targetDir.asFile.absolutePath}/mldsa${level.get()}.${ext.get()}",
                 )
+
+            if (cc.get().contains("mingw")) {
+                // Cross-building for Windows on Linux.
+                cmd.add("-Wl,-lbcrypt")
+            }
 
             commandLine(cmd)
         }

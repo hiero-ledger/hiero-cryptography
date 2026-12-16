@@ -77,8 +77,12 @@ jobs:
 
       - name: Setup x86_64-apple-darwin-gcc
         run: |
-          printf "#!/bin/bash\nclang -target x86_64-apple-darwin $*\n" > /usr/local/bin/x86_64-apple-darwin-gcc
-          chmod +x /usr/local/bin/x86_64-apple-darwin-gcc
+          sudo softwareupdate --install-rosetta --agree-to-license
+          arch -x86_64 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+          arch -x86_64 /usr/local/bin/brew install gcc
+          GCC_BIN=$(ls /usr/local/bin/gcc-[0-9]* | head -n 1)
+          sudo ln -s "$GCC_BIN" /usr/local/bin/x86_64-apple-darwin-gcc
+          x86_64-apple-darwin-gcc --version
 
       - name: Build Native Darwin
         run: ./gradlew cargoBuildX86Darwin cargoBuildAarch64Darwin buildLibsodiumDarwinArm64 buildLibsodiumDarwinAmd64 buildSecp256k1DarwinArm64 buildSecp256k1DarwinAmd64 buildXKCPDarwinArm64 buildXKCPDarwinAmd64 buildMldsa44NativeDarwinArm64 buildMldsa44NativeDarwinAmd64 buildMldsa87NativeDarwinArm64 buildMldsa87NativeDarwinAmd64

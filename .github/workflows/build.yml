@@ -75,6 +75,11 @@ jobs:
         run: |
           brew install automake libtool
 
+      - name: Setup x86_64-apple-darwin-gcc
+        run: |
+          printf "#!/bin/bash\nclang -target x86_64-apple-darwin $*\n" > /usr/local/bin/x86_64-apple-darwin-gcc
+          chmod +x /usr/local/bin/x86_64-apple-darwin-gcc
+
       - name: Build Native Darwin
         run: ./gradlew cargoBuildX86Darwin cargoBuildAarch64Darwin buildLibsodiumDarwinArm64 buildLibsodiumDarwinAmd64 buildSecp256k1DarwinArm64 buildSecp256k1DarwinAmd64 buildXKCPDarwinArm64 buildXKCPDarwinAmd64 buildMldsa44NativeDarwinArm64 buildMldsa44NativeDarwinAmd64 buildMldsa87NativeDarwinArm64 buildMldsa87NativeDarwinAmd64
 

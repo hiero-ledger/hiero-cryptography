@@ -37,8 +37,8 @@ The `int randombytes(uint8_t *buf, size_t n)` returns zero on success.
 #include <bcrypt.h>
 int randombytes(uint8_t *buf, size_t n)
 {
-    NTSTATUS ret = BCryptGenRandom(BCRYPT_RNG_ALG_HANDLE, buf, n, 0);
-    return ret - STATUS_SUCCESS;
+    NTSTATUS ret = BCryptGenRandom(NULL, buf, n, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    return ret;
 }
 #elif defined(__APPLE__)
 #include <stdlib.h>

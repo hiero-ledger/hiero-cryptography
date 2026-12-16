@@ -57,7 +57,7 @@ abstract class BuildMldsaTask : DefaultTask() {
     /// `os` string. Relevant for Windows target to rename .so to .dll, see below.
     @get:Input abstract val os: Property<String>
 
-    /// A directory with C source code
+    /// A directory with our C source code
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val cDir: DirectoryProperty
@@ -88,9 +88,6 @@ abstract class BuildMldsaTask : DefaultTask() {
         var buildDir = buildDirProperty.get()
         files.mkdir(buildDir)
 
-        val targetDir = outputDir.get().dir(outputPath.get())
-        files.mkdir(targetDir)
-
         execOps.exec {
             val cmd =
                 mutableListOf(
@@ -119,13 +116,12 @@ abstract class BuildMldsaTask : DefaultTask() {
             commandLine(cmd)
         }
 
-        println("Copy * from $buildDir/ to $targetDir/")
+        val targetDir = outputDir.get().dir(outputPath.get())
         files.mkdir(targetDir)
+        println("Copy * from $buildDir/ to $targetDir/")
         files.sync {
             from(buildDir)
             into(targetDir)
-
-            // include(filename)
 
             eachFile { println("   Copying: $displayName") }
 
@@ -204,7 +200,7 @@ targets.forEach { target ->
                 outputDir = libOutputDir.get().dir("mlsda${lev}/${target.os}-${target.arch}")
                 outputPath = "com/hedera/nativelib/mldsa${lev}/${target.os}/${target.arch}"
                 ext =
-                    when (hostOperatingSystem) {
+                    when (target.os) {
                         "darwin" -> "dylib"
                         "windows" -> "dll"
                         else -> "so"

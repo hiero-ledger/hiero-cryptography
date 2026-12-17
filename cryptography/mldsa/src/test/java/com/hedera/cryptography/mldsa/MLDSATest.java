@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.lang.foreign.MemorySegment;
+import java.security.Signature;
 import java.util.Arrays;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -121,6 +122,12 @@ public class MLDSATest {
                 MemorySegment.ofArray(reduce(sig)), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
         assertFalse(mldsa.verify(
                 MemorySegment.ofArray(expand(sig)), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
+        assertFalse(mldsa.verify(
+                MemorySegment.ofArray(tamper(sig)), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
+        assertFalse(mldsa.verify(
+                MemorySegment.ofArray(sig), MemorySegment.ofArray(tamper(MESSAGE)), null, MemorySegment.ofArray(pk)));
+        assertFalse(mldsa.verify(
+                MemorySegment.ofArray(sig), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(tamper(pk))));
     }
 
     @ParameterizedTest
@@ -174,12 +181,32 @@ public class MLDSATest {
                 MemorySegment.ofArray(sig), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
     }
 
+    @ParameterizedTest
+    @MethodSource("provideMLDSA")
+    void testJDKInterop(MLDSA mldsa) throws Throwable {
+        byte[] pk = new byte[mldsa.level.publicKeyLength()];
+        byte[] sk = new byte[mldsa.level.secretKeyLength()];
+        mldsa.keypair(MemorySegment.ofArray(pk), MemorySegment.ofArray(sk));
+
+        byte[] sig = new byte[mldsa.level.signatureLength()];
+        mldsa.signature(MemorySegment.ofArray(sig), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(sk));
+
+        Signature jdkSignature = Signature.getInstance("ML-DSA");
+    }
+
     static byte[] reduce(byte[] arr) {
         return Arrays.copyOf(arr, arr.length - 1);
     }
 
     static byte[] expand(byte[] arr) {
         return Arrays.copyOf(arr, arr.length + 1);
+    }
+
+    static byte[] tamper(byte[] arr) {
+        arr = Arrays.copyOf(arr, arr.length);
+        // Flip a bit in the second half of the array:
+        arr[arr.length / 2 + 2]++;
+        return arr;
     }
 
     static void hasNonZero(byte[] arr) {

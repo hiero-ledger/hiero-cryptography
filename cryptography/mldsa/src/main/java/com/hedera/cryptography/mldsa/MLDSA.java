@@ -16,6 +16,8 @@ import java.util.Map;
 /// Java FFM bindings for mldsa-native library.
 /// The native library uses the native OS secure cryptographic random numbers generator,
 /// and therefore, the generated keys and signatures are not deterministic by design.
+/// Note: the x86-64 libraries are currently built without AVX2, so mldsa-native runs its
+/// portable C code there and is slower than the JDK's built-in ML-DSA. See #822.
 public class MLDSA {
     /// An ML-DSA level description.
     public record Level(int level, int publicKeyLength, int secretKeyLength, int signatureLength) {}
@@ -160,9 +162,9 @@ public class MLDSA {
     /// The signature and secret key sizes are defined by this MLDSA.level.
     /// The context may be null if unused by the application, or point to any 1..255 bytes
     /// to specify the kind of the signature as defined by the application.
-    /// @throws NullPointerException if arguments are null
+    /// @throws NullPointerException if `sig` or `sk` is null
     /// @throws IllegalArgumentException if arguments have incorrect size
-    /// @throws MLDSAException if native function call fails.
+    /// @throws MLDSAException if the native function call fails.
     public void signature(MemorySegment sig, MemorySegment m, MemorySegment ctx, MemorySegment sk) {
         if (m == null) {
             m = MemorySegment.NULL;
@@ -190,10 +192,10 @@ public class MLDSA {
     /// The signature and public key sizes are defined by this MLDSA.level.
     /// The context may be null if unused by the application, or point to any 1..255 bytes
     /// to specify the kind of the signature as defined by the application.
-    /// @return true if signature verifies, or false otherwise
-    /// @throws NullPointerException if arguments are null
-    /// @throws IllegalArgumentException if arguments have incorrect size
-    /// @throws MLDSAException if native function call fails.
+    /// @return @return true if the signature verifies; false otherwise, including when `sig` has the wrong length
+    /// @throws NullPointerException if `sig` or `pk` is null
+    /// @throws IllegalArgumentException if `pk` has the wrong length or `ctx` is longer than 255 bytes
+    /// @throws MLDSAException if the native function call fails.
     public boolean verify(MemorySegment sig, MemorySegment m, MemorySegment ctx, MemorySegment pk) {
         if (m == null) {
             m = MemorySegment.NULL;

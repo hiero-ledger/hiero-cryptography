@@ -14,7 +14,7 @@ public class MLDSAException extends RuntimeException {
 
     /// New exception with a cause.
     public MLDSAException(Throwable cause) {
-        this.code = -1;
+        this.code = 0;
         super(cause);
     }
 }

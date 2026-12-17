@@ -3,8 +3,6 @@ import org.gradle.api.internal.file.FileOperations
 import org.gradle.internal.extensions.stdlib.capitalized
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
-import org.gradle.kotlin.dsl.registerIfAbsent
-import org.hiero.gradle.services.TaskLockService
 import org.hiero.gradle.tasks.GitClone
 
 plugins {
@@ -25,7 +23,7 @@ tasks.test {
     jvmArgs("--enable-native-access=com.hedera.common.nativesupport,com.hedera.cryptography.mldsa")
 }
 
-val mldsaNativeDir = layout.projectDirectory.dir("build/mldsa-native")
+val mldsaNativeDir = layout.buildDirectory.dir("mldsa-native")
 val cCodeDir = layout.projectDirectory.dir("src/main/c")
 val libBuildDir = layout.buildDirectory.dir("mldsa-native-output")
 val libOutputDir = layout.buildDirectory.dir("mldsa-native-resources")
@@ -37,14 +35,9 @@ tasks.register<GitClone>("cloneMldsaNative") {
     localCloneDirectory = mldsaNativeDir
 }
 
-// We cannot build from a single repo for multiple targets at once. So we limit parallelizm:
-gradle.sharedServices.registerIfAbsent("lock", TaskLockService::class) { maxParallelUsages = 1 }
-
 /// Builds a native library via ./configure && make and copies .so/.dylib/.dll to resources.
 @CacheableTask
 abstract class BuildMldsaTask : DefaultTask() {
-    @get:ServiceReference("lock") abstract val lock: Property<TaskLockService>
-
     @get:Inject protected abstract val execOps: ExecOperations
     @get:Inject protected abstract val files: FileOperations
 
@@ -195,10 +188,10 @@ targets.forEach { target ->
                     tasks.named<GitClone>("cloneMldsaNative").flatMap { it.localCloneDirectory }
                 os = target.os
                 cDir = cCodeDir
-                buildDirProperty = libBuildDir.get().dir("mlsda${lev}/${target.os}-${target.arch}")
+                buildDirProperty = libBuildDir.get().dir("mldsa${lev}/${target.os}-${target.arch}")
                 level = lev
                 cc = target.cc
-                outputDir = libOutputDir.get().dir("mlsda${lev}/${target.os}-${target.arch}")
+                outputDir = libOutputDir.get().dir("mldsa${lev}/${target.os}-${target.arch}")
                 outputPath = "com/hedera/nativelib/mldsa${lev}/${target.os}/${target.arch}"
                 ext =
                     when (target.os) {

@@ -77,7 +77,7 @@ jobs:
 
       - name: Setup x86_64-apple-darwin-gcc
         run: |
-          printf '#!/bin/bash\nclang -target x86_64-apple-darwin $*\n' > /usr/local/bin/x86_64-apple-darwin-gcc
+          printf '#!/bin/bash\nclang -target x86_64-apple-darwin "$@"\n' > /usr/local/bin/x86_64-apple-darwin-gcc
           chmod +x /usr/local/bin/x86_64-apple-darwin-gcc
           x86_64-apple-darwin-gcc --version
 

@@ -129,20 +129,20 @@ public class MLDSABench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void sign_mlsda(final MLDSAState state, final Blackhole blackhole) throws Throwable {
+    public void sign_mldsa(final MLDSAState state, final Blackhole blackhole) throws Throwable {
         for (int i = 0; i < INVOCATIONS; i++) {
             state.mldsa.signature(
                     MemorySegment.ofArray(state.dummySignature[i]),
                     MemorySegment.ofArray(state.data[i]),
                     null,
                     MemorySegment.ofArray(state.sk));
-            blackhole.consume(state.data[i]);
+            blackhole.consume(state.dummySignature[i]);
         }
     }
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void verify_mlsda(final MLDSAState state, final Blackhole blackhole) throws Throwable {
+    public void verify_mldsa(final MLDSAState state, final Blackhole blackhole) throws Throwable {
         for (int i = 0; i < INVOCATIONS; i++) {
             blackhole.consume(state.mldsa.verify(
                     MemorySegment.ofArray(state.mldsaSignature[i]),

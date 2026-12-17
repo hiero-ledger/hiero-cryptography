@@ -18,7 +18,8 @@ public class MLDSATest {
     static final byte[] CONTEXT = {20, 30, 50};
 
     private static Stream<Arguments> provideMLDSA() {
-        return Stream.of(Arguments.of(MLDSA.getMLDSA44()), Arguments.of(MLDSA.getMLDSA87()));
+        return Stream.of(
+                Arguments.of(MLDSA.getMLDSA44()), Arguments.of(MLDSA.getMLDSA65()), Arguments.of(MLDSA.getMLDSA87()));
     }
 
     @ParameterizedTest
@@ -83,19 +84,11 @@ public class MLDSATest {
                         null,
                         MemorySegment.ofArray(sk)));
 
-        assertThrows(
-                NullPointerException.class,
-                () -> mldsa.signature(MemorySegment.ofArray(sig), null, null, MemorySegment.ofArray(sk)));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mldsa.signature(MemorySegment.ofArray(sig), MemorySegment.NULL, null, MemorySegment.ofArray(sk)));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mldsa.signature(
-                        MemorySegment.ofArray(sig),
-                        MemorySegment.ofArray(new byte[0]),
-                        null,
-                        MemorySegment.ofArray(sk)));
+        // It's legal to pass null, NULL, or an empty segment for message:
+        mldsa.signature(MemorySegment.ofArray(sig), null, null, MemorySegment.ofArray(sk));
+        mldsa.signature(MemorySegment.ofArray(sig), MemorySegment.NULL, null, MemorySegment.ofArray(sk));
+        mldsa.signature(
+                MemorySegment.ofArray(sig), MemorySegment.ofArray(new byte[0]), null, MemorySegment.ofArray(sk));
 
         assertThrows(
                 NullPointerException.class,
@@ -123,6 +116,11 @@ public class MLDSATest {
 
         assertTrue(mldsa.verify(
                 MemorySegment.ofArray(sig), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
+
+        assertFalse(mldsa.verify(
+                MemorySegment.ofArray(reduce(sig)), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
+        assertFalse(mldsa.verify(
+                MemorySegment.ofArray(expand(sig)), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
     }
 
     @ParameterizedTest

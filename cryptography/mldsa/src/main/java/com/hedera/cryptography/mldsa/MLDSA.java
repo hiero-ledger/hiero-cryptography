@@ -23,6 +23,9 @@ public class MLDSA {
     /// ML-DSA-44 level.
     public static final Level MLDSA_44 = new Level(44, 1312, 2560, 2420);
 
+    /// ML-DSA-65 level.
+    public static final Level MLDSA_65 = new Level(65, 1952, 4032, 3309);
+
     /// ML-DSA-87 level.
     public static final Level MLDSA_87 = new Level(87, 2592, 4896, 4627);
 
@@ -34,6 +37,16 @@ public class MLDSA {
     /// Return a singleton instance for ML-DSA-44.
     public static MLDSA getMLDSA44() {
         return MLDSA44InstanceHolder.INSTANCE;
+    }
+
+    /// Singleton support
+    private static final class MLDSA65InstanceHolder {
+        private static final MLDSA INSTANCE = new MLDSA(MLDSA_65);
+    }
+
+    /// Return a singleton instance for ML-DSA-65.
+    public static MLDSA getMLDSA65() {
+        return MLDSA65InstanceHolder.INSTANCE;
     }
 
     /// Singleton support
@@ -151,19 +164,20 @@ public class MLDSA {
     /// @throws IllegalArgumentException if arguments have incorrect size
     /// @throws MLDSAException if native function call fails.
     public void signature(MemorySegment sig, MemorySegment m, MemorySegment ctx, MemorySegment sk) {
+        if (m == null) {
+            m = MemorySegment.NULL;
+        }
         if (ctx == null) {
             ctx = MemorySegment.NULL;
         }
 
-        checkSignature(sig);
-        checkMessage(m);
+        checkSignature(sig, false);
         checkContext(ctx);
         checkSecretKey(sk);
 
         final int ret;
         try {
-            ret = (int) mldsaSignature.invokeExact(
-                    sig, m, m.byteSize(), ctx, ctx == MemorySegment.NULL ? 0 : ctx.byteSize(), sk);
+            ret = (int) mldsaSignature.invokeExact(sig, m, m.byteSize(), ctx, ctx.byteSize(), sk);
         } catch (Throwable ex) {
             throw new MLDSAException(ex);
         }
@@ -181,19 +195,24 @@ public class MLDSA {
     /// @throws IllegalArgumentException if arguments have incorrect size
     /// @throws MLDSAException if native function call fails.
     public boolean verify(MemorySegment sig, MemorySegment m, MemorySegment ctx, MemorySegment pk) {
+        if (m == null) {
+            m = MemorySegment.NULL;
+        }
         if (ctx == null) {
             ctx = MemorySegment.NULL;
         }
 
-        checkSignature(sig);
-        checkMessage(m);
+        if (!checkSignature(sig, true)) {
+            // Incorrectly-sized signature, don't throw exceptions because the signature is untrusted.
+            // Simply return false to indicate it cannot be verified.
+            return false;
+        }
         checkContext(ctx);
         checkPublicKey(pk);
 
         final int ret;
         try {
-            ret = (int) mldsaVerify.invokeExact(
-                    sig, m, m.byteSize(), ctx, ctx == MemorySegment.NULL ? 0 : ctx.byteSize(), pk);
+            ret = (int) mldsaVerify.invokeExact(sig, m, m.byteSize(), ctx, ctx.byteSize(), pk);
         } catch (Throwable ex) {
             throw new MLDSAException(ex);
         }
@@ -218,17 +237,16 @@ public class MLDSA {
         }
     }
 
-    private void checkSignature(MemorySegment sig) {
+    private boolean checkSignature(MemorySegment sig, boolean soft) {
         if (sig.byteSize() != level.signatureLength()) {
-            throw new IllegalArgumentException(
-                    "Signature must be " + level.signatureLength() + " bytes, got " + sig.byteSize());
+            if (soft) {
+                return false;
+            } else {
+                throw new IllegalArgumentException(
+                        "Signature must be " + level.signatureLength() + " bytes, got " + sig.byteSize());
+            }
         }
-    }
-
-    private void checkMessage(MemorySegment m) {
-        if (m.byteSize() == 0) {
-            throw new IllegalArgumentException("Message must be longer than 0 bytes, got " + m.byteSize());
-        }
+        return true;
     }
 
     private void checkContext(MemorySegment ctx) {

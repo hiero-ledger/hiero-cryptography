@@ -38,7 +38,7 @@ The `int randombytes(uint8_t *buf, size_t n)` returns zero on success.
 int randombytes(uint8_t *buf, size_t n)
 {
     NTSTATUS ret = BCryptGenRandom(NULL, buf, n, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
-    return ret;
+    return BCRYPT_SUCCESS(ret) ? 0 : -1;
 }
 #elif defined(__APPLE__)
 #include <stdlib.h>
@@ -49,9 +49,25 @@ int randombytes(uint8_t *buf, size_t n)
 }
 #elif defined(__linux__)
 #include <sys/random.h>
+#include <errno.h>
+#include <stddef.h>
 int randombytes(uint8_t *buf, size_t n)
 {
-    return getrandom(buf, n, 0) - n;
+    unsigned char *p = (unsigned char *) buf;
+    while (n > 0) {
+        ssize_t ret = getrandom(p, n, 0);
+        if (ret < 0) {
+            if (errno == EINTR) {
+                /* Interrupted by signal, retry. */
+                continue;
+            }
+            /* Actual error. */
+            return -1;
+        }
+        p += ret;
+        n -= ret;
+    }
+    return 0;
 }
 #else
 #error "Unsupported platform. Only Linux, Mac OS, and Windows are supported."

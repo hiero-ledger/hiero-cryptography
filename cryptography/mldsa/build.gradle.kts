@@ -187,8 +187,7 @@ val targets =
         .get()
 
 targets.forEach { target ->
-    // We only use MLDSA-44 and -87, so we don't build the -65.
-    listOf("44", "87").forEach { lev ->
+    listOf("44", "65", "87").forEach { lev ->
         val name = "buildMldsa${lev}Native" + target.os.capitalized() + target.arch.capitalized()
         val task =
             tasks.register<BuildMldsaTask>(name) {

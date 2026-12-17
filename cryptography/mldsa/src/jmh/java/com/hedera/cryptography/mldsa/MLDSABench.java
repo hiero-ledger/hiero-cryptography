@@ -39,7 +39,7 @@ public class MLDSABench {
 
     @State(Scope.Thread)
     public static class MLDSAState {
-        @Param({"44", "87"})
+        @Param({"44", "65", "87"})
         String level;
 
         // With JDK, the TPS was the same for 64, 1024, and 10240 messages.
@@ -66,6 +66,7 @@ public class MLDSABench {
 
             mldsa = switch (level) {
                 case "44" -> MLDSA.getMLDSA44();
+                case "65" -> MLDSA.getMLDSA65();
                 case "87" -> MLDSA.getMLDSA87();
                 default -> throw new IllegalStateException("Unknown level: " + level);
             };

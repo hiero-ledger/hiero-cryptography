@@ -118,7 +118,7 @@ public class ForeignLibrary extends NativeBinary {
     public static MethodHandle findNoncritical(
             final SymbolLookup lookup, final Linker linker, final String name, final FunctionDescriptor descriptor) {
         return lookup.find(name)
-                .map(symbol -> linker.downcallHandle(symbol, descriptor, Linker.Option.critical(false)))
+                .map(symbol -> linker.downcallHandle(symbol, descriptor))
                 .orElseThrow(() -> new IllegalStateException("Function '" + name + "' not found"));
     }
 

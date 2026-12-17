@@ -152,11 +152,16 @@ public class MLDSA {
             try (Arena arena = Arena.ofConfined()) {
                 final MemorySegment npk = ForeignLibrary.toNative(arena, pk);
                 final MemorySegment nsk = ForeignLibrary.toNative(arena, sk);
-                ret = (int) mldsaKeypair.invokeExact(npk, nsk);
-                if (ret == 0) {
-                    // Comparison by instance by design, per the ForeignLibrary.toNative() contract
-                    if (pk != npk) pk.copyFrom(npk);
-                    if (sk != nsk) sk.copyFrom(nsk);
+                try {
+                    ret = (int) mldsaKeypair.invokeExact(npk, nsk);
+                    if (ret == 0) {
+                        // Comparison by instance by design, per the ForeignLibrary.toNative() contract
+                        if (pk != npk) pk.copyFrom(npk);
+                        if (sk != nsk) sk.copyFrom(nsk);
+                    }
+                } finally {
+                    // Don't leave the secret key in freed native memory
+                    if (sk != nsk) nsk.fill((byte) 0);
                 }
             }
         } catch (Throwable ex) {
@@ -190,16 +195,22 @@ public class MLDSA {
         try {
             try (Arena arena = Arena.ofConfined()) {
                 final MemorySegment nsig = ForeignLibrary.toNative(arena, sig);
-                ret = (int) mldsaSignature.invokeExact(
-                        nsig,
-                        ForeignLibrary.toNative(arena, m),
-                        m.byteSize(),
-                        ForeignLibrary.toNative(arena, ctx),
-                        ctx.byteSize(),
-                        ForeignLibrary.toNative(arena, sk));
-                if (ret == 0) {
-                    // Comparison by instance by design, per the ForeignLibrary.toNative() contract
-                    if (sig != nsig) sig.copyFrom(nsig);
+                final MemorySegment nsk = ForeignLibrary.toNative(arena, sk);
+                try {
+                    ret = (int) mldsaSignature.invokeExact(
+                            nsig,
+                            ForeignLibrary.toNative(arena, m),
+                            m.byteSize(),
+                            ForeignLibrary.toNative(arena, ctx),
+                            ctx.byteSize(),
+                            nsk);
+                    if (ret == 0) {
+                        // Comparison by instance by design, per the ForeignLibrary.toNative() contract
+                        if (sig != nsig) sig.copyFrom(nsig);
+                    }
+                } finally {
+                    // Don't leave the secret key in freed native memory
+                    if (sk != nsk) nsk.fill((byte) 0);
                 }
             }
         } catch (Throwable ex) {
@@ -214,7 +225,7 @@ public class MLDSA {
     /// The signature and public key sizes are defined by this MLDSA.level.
     /// The context may be null if unused by the application, or point to any 1..255 bytes
     /// to specify the kind of the signature as defined by the application.
-    /// @return @return true if the signature verifies; false otherwise, including when `sig` has the wrong length
+    /// @return true if the signature verifies; false otherwise, including when `sig` has the wrong length
     /// @throws NullPointerException if `sig` or `pk` is null
     /// @throws IllegalArgumentException if `pk` has the wrong length or `ctx` is longer than 255 bytes
     /// @throws MLDSAException if the native function call fails.

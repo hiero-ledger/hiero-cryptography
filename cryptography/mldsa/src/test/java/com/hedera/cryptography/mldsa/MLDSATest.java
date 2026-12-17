@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.hedera.cryptography.mldsa;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.Arrays;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -178,6 +181,36 @@ public class MLDSATest {
                 MemorySegment.ofArray(pk)));
         assertFalse(mldsa.verify(
                 MemorySegment.ofArray(sig), MemorySegment.ofArray(MESSAGE), null, MemorySegment.ofArray(pk)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideMLDSA")
+    void testOffHeapSegments(MLDSA mldsa) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment pk = arena.allocate(mldsa.level.publicKeyLength());
+            MemorySegment sk = arena.allocate(mldsa.level.secretKeyLength());
+            MemorySegment sig = arena.allocate(mldsa.level.signatureLength());
+            MemorySegment m = arena.allocate(MESSAGE.length).copyFrom(MemorySegment.ofArray(MESSAGE));
+            MemorySegment ctx = arena.allocate(CONTEXT.length).copyFrom(MemorySegment.ofArray(CONTEXT));
+
+            mldsa.keypair(pk, sk);
+            hasNonZero(pk.toArray(ValueLayout.JAVA_BYTE));
+            hasNonZero(sk.toArray(ValueLayout.JAVA_BYTE));
+
+            final byte[] skBefore = sk.toArray(ValueLayout.JAVA_BYTE);
+            mldsa.signature(sig, m, ctx, sk);
+            // The caller's own off-heap secret key must never be cleared:
+            assertArrayEquals(skBefore, sk.toArray(ValueLayout.JAVA_BYTE));
+
+            assertTrue(mldsa.verify(sig, m, ctx, pk));
+            // Mixed on-heap and off-heap arguments:
+            assertTrue(mldsa.verify(
+                    MemorySegment.ofArray(sig.toArray(ValueLayout.JAVA_BYTE)),
+                    m,
+                    MemorySegment.ofArray(CONTEXT),
+                    MemorySegment.ofArray(pk.toArray(ValueLayout.JAVA_BYTE))));
+            assertFalse(mldsa.verify(sig, MemorySegment.ofArray(tamper(MESSAGE)), ctx, pk));
+        }
     }
 
     static byte[] reduce(byte[] arr) {

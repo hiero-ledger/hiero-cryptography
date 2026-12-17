@@ -216,14 +216,9 @@ jobs:
 
       - name: Run WRAPS Rust tests
         working-directory: cryptography/hedera-cryptography-wraps
-        # The skipped tests need powers-of-tau files and run a full trusted setup, so they are too slow for this job.
-        run: |
-          cargo test -p novawraps --lib -- \
-            --skip load_public_params \
-            --skip verification_keys_are_deterministic \
-            --skip prepared_key \
-            --skip artifact_sizes \
-            --skip wraps_simulation
+        env:
+          WRAPS_PTAU_DIR: ${{ github.workspace }}/cryptography/hedera-cryptography-wraps/src/main/resources/com/hedera/cryptography/wraps
+        run: cargo test -p novawraps --lib
 
   build:
     name: Build TSS Crypto Library

@@ -4,6 +4,7 @@ package com.hedera.common.nativesupport;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
+import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
@@ -101,5 +102,35 @@ public class ForeignLibrary extends NativeBinary {
         return lookup.find(name)
                 .map(symbol -> linker.downcallHandle(symbol, descriptor, Linker.Option.critical(true)))
                 .orElseThrow(() -> new IllegalStateException("Function '" + name + "' not found"));
+    }
+
+    /// Finds a `MethodHandle` by `name` with the provided `FunctionDescriptor` and links it as "non-critical",
+    /// which means that the client code must pass off-heap MemorySegments as arguments, creating copies of on-heap
+    /// segments if needed. Passing on-heap segments (e.g. backed by Java arrays) directly is unsupported
+    /// by non-critical methods.
+    /// @param lookup a SymbolLookup (see `ForeignLibrary.lookup()`)
+    /// @param linker a native linker (e.g. `Linker.nativeLinker()`)
+    /// @param name a name of the native function
+    /// @param descriptor a FunctionDescriptor with return/arguments types
+    /// @return a MethodHandle for the function
+    /// @throws IllegalStateException if the function cannot be found
+    @SuppressWarnings("restricted")
+    public static MethodHandle findNoncritical(
+            final SymbolLookup lookup, final Linker linker, final String name, final FunctionDescriptor descriptor) {
+        return lookup.find(name)
+                .map(symbol -> linker.downcallHandle(symbol, descriptor, Linker.Option.critical(false)))
+                .orElseThrow(() -> new IllegalStateException("Function '" + name + "' not found"));
+    }
+
+    /// Returns a native, off-heap segment as is, or creates an off-heap copy of the given on-heap segment
+    /// in the provided arena and returns it.
+    /// This is a helper method to support methods linked via `findNoncritical` which must always
+    /// use off-heap segments only. The caller is responsible for managing the arena, e.g. via
+    /// `try (...Arena.ofConfined()) { ... }`.
+    /// @param arena an arena to create an off-heap segment at, if necessary
+    /// @param segment a segment, either off-heap or on-heap
+    /// @return the segment itself if it's off-heap, or an off-heap copy of the segment otherwise
+    public static MemorySegment toNative(final Arena arena, final MemorySegment segment) {
+        return segment.isNative() ? segment : arena.allocate(segment.byteSize()).copyFrom(segment);
     }
 }

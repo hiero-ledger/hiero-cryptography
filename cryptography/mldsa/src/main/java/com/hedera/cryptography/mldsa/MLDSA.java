@@ -105,13 +105,13 @@ public class MLDSA {
         final SymbolLookup lookup = library.lookup(MLDSA.class, Arena.global());
         final Linker linker = Linker.nativeLinker();
 
-        this.mldsaKeypair = ForeignLibrary.find(
+        this.mldsaKeypair = ForeignLibrary.findNoncritical(
                 lookup,
                 linker,
                 "mldsa_keypair",
                 FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-        this.mldsaSignature = ForeignLibrary.find(
+        this.mldsaSignature = ForeignLibrary.findNoncritical(
                 lookup,
                 linker,
                 "mldsa_signature",
@@ -124,7 +124,7 @@ public class MLDSA {
                         C_SIZE_T,
                         ValueLayout.ADDRESS));
 
-        this.mldsaVerify = ForeignLibrary.find(
+        this.mldsaVerify = ForeignLibrary.findNoncritical(
                 lookup,
                 linker,
                 "mldsa_verify",
@@ -149,7 +149,16 @@ public class MLDSA {
 
         final int ret;
         try {
-            ret = (int) mldsaKeypair.invokeExact(pk, sk);
+            try (Arena arena = Arena.ofConfined()) {
+                final MemorySegment npk = ForeignLibrary.toNative(arena, pk);
+                final MemorySegment nsk = ForeignLibrary.toNative(arena, sk);
+                ret = (int) mldsaKeypair.invokeExact(npk, nsk);
+                if (ret == 0) {
+                    // Comparison by instance by design, per the ForeignLibrary.toNative() contract
+                    if (pk != npk) pk.copyFrom(npk);
+                    if (sk != nsk) sk.copyFrom(nsk);
+                }
+            }
         } catch (Throwable ex) {
             throw new MLDSAException(ex);
         }
@@ -179,7 +188,20 @@ public class MLDSA {
 
         final int ret;
         try {
-            ret = (int) mldsaSignature.invokeExact(sig, m, m.byteSize(), ctx, ctx.byteSize(), sk);
+            try (Arena arena = Arena.ofConfined()) {
+                final MemorySegment nsig = ForeignLibrary.toNative(arena, sig);
+                ret = (int) mldsaSignature.invokeExact(
+                        nsig,
+                        ForeignLibrary.toNative(arena, m),
+                        m.byteSize(),
+                        ForeignLibrary.toNative(arena, ctx),
+                        ctx.byteSize(),
+                        ForeignLibrary.toNative(arena, sk));
+                if (ret == 0) {
+                    // Comparison by instance by design, per the ForeignLibrary.toNative() contract
+                    if (sig != nsig) sig.copyFrom(nsig);
+                }
+            }
         } catch (Throwable ex) {
             throw new MLDSAException(ex);
         }
@@ -214,7 +236,15 @@ public class MLDSA {
 
         final int ret;
         try {
-            ret = (int) mldsaVerify.invokeExact(sig, m, m.byteSize(), ctx, ctx.byteSize(), pk);
+            try (Arena arena = Arena.ofConfined()) {
+                ret = (int) mldsaVerify.invokeExact(
+                        ForeignLibrary.toNative(arena, sig),
+                        ForeignLibrary.toNative(arena, m),
+                        m.byteSize(),
+                        ForeignLibrary.toNative(arena, ctx),
+                        ctx.byteSize(),
+                        ForeignLibrary.toNative(arena, pk));
+            }
         } catch (Throwable ex) {
             throw new MLDSAException(ex);
         }

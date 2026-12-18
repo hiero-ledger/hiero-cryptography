@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import java.io.File
 import org.gradle.api.internal.file.FileOperations
 import org.gradle.internal.extensions.stdlib.capitalized
 import org.gradle.kotlin.dsl.named
@@ -61,6 +62,12 @@ abstract class BuildMldsaTask : DefaultTask() {
     /// MLDSA level, such as 44, or 65, or 87.
     @get:Input abstract val level: Property<String>
 
+    /// AVX level, such as "", or "avx2", or "avx512".
+    @get:Input abstract val avx: Property<String>
+
+    /// Library name with a level suffix, and optional avx suffix
+    @get:Input abstract val libname: Property<String>
+
     /// A CC (e.g. gcc, or x86_64-apple-darwin-gcc, etc.)
     @get:Input abstract val cc: Property<String>
 
@@ -98,12 +105,19 @@ abstract class BuildMldsaTask : DefaultTask() {
                     "${cDir.get().asFile.absolutePath}/mldsa_native_wrapper.c",
                     "${libraryDir.get().asFile.absolutePath}/mldsa/mldsa_native_asm.S",
                     "-o",
-                    "${buildDir.asFile.absolutePath}/mldsa${level.get()}.${ext.get()}",
+                    "${buildDir.asFile.absolutePath}/${libname.get()}.${ext.get()}",
                 )
 
             if (cc.get().contains("mingw")) {
                 // Cross-building for Windows on Linux.
                 cmd.add("-Wl,-lbcrypt")
+            }
+
+            if (avx.get().contains("avx")) {
+                cmd.addAll(listOf("-mavx2", "-mbmi2", "-mpopcnt"))
+            }
+            if (avx.get().contains("avx512")) {
+                cmd.addAll(listOf("-mavx512f", "-mavx512vl", "-mavx512dq"))
             }
 
             commandLine(cmd)
@@ -181,28 +195,170 @@ val targets =
 
 targets.forEach { target ->
     listOf("44", "65", "87").forEach { lev ->
-        val name = "buildMldsa${lev}Native" + target.os.capitalized() + target.arch.capitalized()
-        val task =
-            tasks.register<BuildMldsaTask>(name) {
-                libraryDir =
-                    tasks.named<GitClone>("cloneMldsaNative").flatMap { it.localCloneDirectory }
-                os = target.os
-                cDir = cCodeDir
-                buildDirProperty = libBuildDir.get().dir("mldsa${lev}/${target.os}-${target.arch}")
-                level = lev
-                cc = target.cc
-                outputDir = libOutputDir.get().dir("mldsa${lev}/${target.os}-${target.arch}")
-                outputPath = "com/hedera/nativelib/mldsa${lev}/${target.os}/${target.arch}"
-                ext =
-                    when (target.os) {
-                        "darwin" -> "dylib"
-                        "windows" -> "dll"
-                        else -> "so"
-                    }
-            }
+        when (target.arch) {
+            "amd64" -> listOf("", "avx2", "avx512")
+            else -> listOf("")
+        }.forEach { avxLevel ->
+            val name =
+                "buildMldsa${lev}${avxLevel}" + target.os.capitalized() + target.arch.capitalized()
+            val libfilename = "mldsa${lev}${avxLevel}"
+            val task =
+                tasks.register<BuildMldsaTask>(name) {
+                    libraryDir =
+                        tasks.named<GitClone>("cloneMldsaNative").flatMap { it.localCloneDirectory }
+                    os = target.os
+                    cDir = cCodeDir
+                    buildDirProperty =
+                        libBuildDir.get().dir("${libfilename}/${target.os}-${target.arch}")
+                    level = lev
+                    avx = avxLevel
+                    libname = libfilename
+                    cc = target.cc
+                    outputDir = libOutputDir.get().dir("${libfilename}/${target.os}-${target.arch}")
+                    outputPath = "com/hedera/nativelib/${libfilename}/${target.os}/${target.arch}"
+                    ext =
+                        when (target.os) {
+                            "darwin" -> "dylib"
+                            "windows" -> "dll"
+                            else -> "so"
+                        }
+                }
 
-        // Include all built native libraries into the .jar and mark them as resources for tests to
-        // use:
-        sourceSets["main"].resources.srcDir(task)
+            // Include all built native libraries into the .jar and mark them as resources for tests
+            // to
+            // use:
+            sourceSets["main"].resources.srcDir(task)
+        }
+    }
+}
+
+fun isAvx2Supported(): Boolean {
+    return try {
+        when (hostOperatingSystem) {
+            "linux" -> {
+                File("/proc/cpuinfo")
+                    .takeIf { it.exists() }
+                    ?.readText()
+                    ?.contains(Regex("""\bavx2\b""")) == true
+            }
+            "darwin" -> {
+                val proc = providers.exec {
+                    commandLine("sysctl", "-n", "machdep.cpu.leaf7_features")
+                    isIgnoreExitValue = true
+                }
+                if (proc.result.get().exitValue == 0) {
+                    val output = proc.standardOutput.asText.get()
+                    output.contains("AVX2", ignoreCase = true)
+                } else {
+                    false
+                }
+            }
+            "windows" -> {
+                // Uses PowerShell + P/Invoke to call IsProcessorFeaturePresent(40)
+                // [PF_AVX2_INSTRUCTIONS_AVAILABLE]
+                val psCommand =
+                    """
+                    Add-Type -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(int ProcessorFeature);' -Name Win32 -Namespace Native;
+                    [Native.Win32]::IsProcessorFeaturePresent(40)
+                    """
+                        .trimIndent()
+                val proc = providers.exec {
+                    commandLine("powershell", "-NoProfile", "-Command", psCommand)
+                    isIgnoreExitValue = true
+                }
+                if (proc.result.get().exitValue == 0) {
+                    val output = proc.standardOutput.asText.get()
+                    output.trim().equals("True", ignoreCase = true)
+                } else {
+                    false
+                }
+            }
+            else -> false
+        }
+    } catch (e: Exception) {
+        logger.warn("Failed to detect AVX2 support: ${e.message}")
+        false
+    }
+}
+
+fun isAvx512Supported(): Boolean {
+    return try {
+        when (hostOperatingSystem) {
+            "linux" -> {
+                File("/proc/cpuinfo").takeIf { it.exists() }?.readText()?.contains("avx512f") ==
+                    true
+            }
+            "darwin" -> {
+                val proc = providers.exec {
+                    commandLine("sysctl", "-n", "hw.optional.avx512f")
+                    isIgnoreExitValue = true
+                }
+                if (proc.result.get().exitValue == 0) {
+                    val output = proc.standardOutput.asText.get()
+                    output.trim() == "1"
+                } else {
+                    false
+                }
+            }
+            "windows" -> {
+                // Uses PowerShell + P/Invoke to call IsProcessorFeaturePresent(41)
+                // [PF_AVX512F_INSTRUCTIONS_AVAILABLE]
+                val psCommand =
+                    """
+                    Add-Type -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(int ProcessorFeature);' -Name Win32 -Namespace Native;
+                    [Native.Win32]::IsProcessorFeaturePresent(41)
+                    """
+                        .trimIndent()
+                val proc = providers.exec {
+                    commandLine("powershell", "-NoProfile", "-Command", psCommand)
+                    isIgnoreExitValue = true
+                }
+                if (proc.result.get().exitValue == 0) {
+                    val output = proc.standardOutput.asText.get()
+                    output.trim().equals("True", ignoreCase = true)
+                } else {
+                    false
+                }
+            }
+            else -> false
+        }
+    } catch (e: Exception) {
+        logger.warn("Failed to detect AVX512 support: ${e.message}")
+        false
+    }
+}
+
+val avx512Supported = isAvx512Supported()
+val avx2Supported = isAvx2Supported()
+
+if (avx512Supported) {
+    // By default, tests will load the avx512 library, so test with avx2 as well:
+    tasks.register<Test>("testAvx2") {
+        testClassesDirs = sourceSets["test"].output.classesDirs
+        classpath = sourceSets["test"].runtimeClasspath
+
+        systemProperty("com.hiero.cryptography.mldsa.avx.max", "avx2")
+
+        useJUnitPlatform()
+
+        // Ensure this runs after the standard unit tests
+        shouldRunAfter(tasks.test)
+    }
+}
+
+if (avx2Supported || avx512Supported) {
+    // By default, tests will load the avx512 and/or avx2 library.
+    // If avx512 is supported, above we already added testAvx2.
+    // Here we're testing w/o avx:
+    tasks.register<Test>("testNoAvx") {
+        testClassesDirs = sourceSets["test"].output.classesDirs
+        classpath = sourceSets["test"].runtimeClasspath
+
+        systemProperty("com.hiero.cryptography.mldsa.avx.max", "none")
+
+        useJUnitPlatform()
+
+        // Ensure this runs after the standard unit tests
+        shouldRunAfter(tasks.test)
     }
 }

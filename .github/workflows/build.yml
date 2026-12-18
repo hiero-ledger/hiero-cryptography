@@ -135,8 +135,22 @@ jobs:
           sudo apt-get -y install autoconf automake libtool libtool-bin
           sudo apt-get -y install xsltproc
 
+      - name: Enumerate MLDSA build tasks
+        run: |
+          LEVELS="44 65 87"
+          ARCHS="LinuxAmd64 avx2LinuxAmd64 avx512LinuxAmd64 LinuxArm64 WindowsAmd64 avx2WindowsAmd64 avx512WindowsAmd64"
+          RESULT = ""
+          for level in $LEVELS; do
+            for arch in $ARCHS; do
+              RESULT="${RESULT}buildMldsa${level}${arch} "
+            done
+          done
+          # Trim trailing space and export to subsequent steps
+          RESULT=$(echo "$RESULT" | xargs)
+          echo "MLDSA_NATIVE_BUILD_TASKS=$RESULT" >> "$GITHUB_ENV"
+
       - name: Build Native Linux / Windows
-        run: ./gradlew cargoBuildX86Linux cargoBuildAarch64Linux cargoBuildX86Windows buildLibsodiumLinuxAmd64 buildLibsodiumLinuxArm64  buildLibsodiumWindowsAmd64 buildSecp256k1LinuxAmd64 buildSecp256k1LinuxArm64  buildSecp256k1WindowsAmd64 buildXKCPLinuxAmd64 buildXKCPLinuxArm64 buildXKCPWindowsAmd64 buildMldsa44NativeLinuxAmd64 buildMldsa44NativeLinuxArm64 buildMldsa44NativeWindowsAmd64 buildMldsa65NativeLinuxAmd64 buildMldsa65NativeLinuxArm64 buildMldsa65NativeWindowsAmd64 buildMldsa87NativeLinuxAmd64 buildMldsa87NativeLinuxArm64 buildMldsa87NativeWindowsAmd64
+        run: ./gradlew cargoBuildX86Linux cargoBuildAarch64Linux cargoBuildX86Windows buildLibsodiumLinuxAmd64 buildLibsodiumLinuxArm64  buildLibsodiumWindowsAmd64 buildSecp256k1LinuxAmd64 buildSecp256k1LinuxArm64  buildSecp256k1WindowsAmd64 buildXKCPLinuxAmd64 buildXKCPLinuxArm64 buildXKCPWindowsAmd64 ${{ env.MLDSA_NATIVE_BUILD_TASKS }}
 
   verify_blst_non_adx:
     # Our runners all have ADX, so run the blst tests on an emulated x86-64 CPU without it. They die with SIGILL

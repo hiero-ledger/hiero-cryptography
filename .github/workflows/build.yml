@@ -139,7 +139,7 @@ jobs:
         run: |
           LEVELS="44 65 87"
           ARCHS="LinuxAmd64 avx2LinuxAmd64 avx512LinuxAmd64 LinuxArm64 WindowsAmd64 avx2WindowsAmd64 avx512WindowsAmd64"
-          RESULT = ""
+          RESULT=""
           for level in $LEVELS; do
             for arch in $ARCHS; do
               RESULT="${RESULT}buildMldsa${level}${arch} "

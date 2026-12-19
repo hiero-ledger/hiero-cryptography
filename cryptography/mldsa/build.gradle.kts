@@ -333,32 +333,32 @@ val avx2Supported = isAvx2Supported()
 
 if (avx512Supported) {
     // By default, tests will load the avx512 library, so test with avx2 as well:
-    tasks.register<Test>("testAvx2") {
-        testClassesDirs = sourceSets["test"].output.classesDirs
-        classpath = sourceSets["test"].runtimeClasspath
+    val testAvx2 =
+        tasks.register<Test>("testAvx2") {
+            testClassesDirs = sourceSets["test"].output.classesDirs
+            classpath = sourceSets["test"].runtimeClasspath
 
-        systemProperty("com.hiero.cryptography.mldsa.avx.max", "avx2")
+            systemProperty("com.hiero.cryptography.mldsa.avx.max", "avx2")
 
-        useJUnitPlatform()
+            useJUnitPlatform()
+        }
 
-        // Ensure this runs after the standard unit tests
-        shouldRunAfter(tasks.test)
-    }
+    tasks.named("test") { dependsOn(testAvx2) }
 }
 
 if (avx2Supported || avx512Supported) {
     // By default, tests will load the avx512 and/or avx2 library.
     // If avx512 is supported, above we already added testAvx2.
     // Here we're testing w/o avx:
-    tasks.register<Test>("testNoAvx") {
-        testClassesDirs = sourceSets["test"].output.classesDirs
-        classpath = sourceSets["test"].runtimeClasspath
+    val testNoAvx =
+        tasks.register<Test>("testNoAvx") {
+            testClassesDirs = sourceSets["test"].output.classesDirs
+            classpath = sourceSets["test"].runtimeClasspath
 
-        systemProperty("com.hiero.cryptography.mldsa.avx.max", "none")
+            systemProperty("com.hiero.cryptography.mldsa.avx.max", "none")
 
-        useJUnitPlatform()
+            useJUnitPlatform()
+        }
 
-        // Ensure this runs after the standard unit tests
-        shouldRunAfter(tasks.test)
-    }
+    tasks.named("test") { dependsOn(testNoAvx) }
 }

@@ -160,17 +160,16 @@ public final class Libsecp256k1 {
                 .orElseThrow(
                         () -> new IllegalStateException("Function 'secp256k1_ecdsa_signature_normalize' not found"));
 
-        this.secp256k1EcdsaVerify = lookup.find("secp256k1_ecdsa_verify")
-                .map(symbol -> linker.downcallHandle(
-                        symbol,
-                        FunctionDescriptor.of(
-                                ValueLayout.JAVA_INT,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.ADDRESS),
-                        Linker.Option.critical(true)))
-                .orElseThrow(() -> new IllegalStateException("Function 'secp256k1_ecdsa_verify' not found"));
+        this.secp256k1EcdsaVerify = ForeignLibrary.find(
+                lookup,
+                linker,
+                "secp256k1_ecdsa_verify",
+                FunctionDescriptor.of(
+                        ValueLayout.JAVA_INT,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.ADDRESS));
 
         this.secp256k1EcdsaRecover = lookup.find("secp256k1_ecdsa_recover")
                 .map(symbol -> linker.downcallHandle(
@@ -228,7 +227,7 @@ public final class Libsecp256k1 {
     }
 
     /// Create a secp256k1 context, which usually should be done just once as the operation is very heavy.
-    /// A non-NoChecks version only as applications will use the ContextualLibsecp256k1 class.
+    /// A NoChecks version only as applications will use the ContextualLibsecp256k1 class.
     /// @param flags flags bitmask
     /// @return a context MemorySegment
     public MemorySegment secp256k1ContextCreateNoChecks(int flags) throws Throwable {
@@ -236,7 +235,7 @@ public final class Libsecp256k1 {
     }
 
     /// Randomizes a context.
-    /// A non-NoChecks version only as applications will use the ContextualLibsecp256k1 class.
+    /// A NoChecks version only as applications will use the ContextualLibsecp256k1 class.
     /// @param context secp256k1 context
     /// @param seed32 random 32 bytes
     /// @return 1 on success, 0 on error
@@ -257,17 +256,10 @@ public final class Libsecp256k1 {
             if (seckey.byteSize() != SECRET_KEY_BYTES) {
                 return 0;
             }
-            return secp256k1EcPubkeyCreateNoChecks(context, pubkey, seckey);
+            return (int) secp256k1EcPubkeyCreate.invokeExact(context, pubkey, seckey);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcPubkeyCreateNoChecks(MemorySegment context, MemorySegment pubkey, MemorySegment seckey)
-            throws Throwable {
-        return (int) secp256k1EcPubkeyCreate.invokeExact(context, pubkey, seckey);
     }
 
     /// Parse variable size public key from input into the pubkey.
@@ -284,17 +276,10 @@ public final class Libsecp256k1 {
             if (input.byteSize() != inputlen) {
                 return 0;
             }
-            return secp256k1EcPubkeyParseNoChecks(context, pubkey, input, inputlen);
+            return (int) secp256k1EcPubkeyParse.invokeExact(context, pubkey, input, inputlen);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcPubkeyParseNoChecks(
-            MemorySegment context, MemorySegment pubkey, MemorySegment input, long inputlen) throws Throwable {
-        return (int) secp256k1EcPubkeyParse.invokeExact(context, pubkey, input, inputlen);
     }
 
     /// Serialize public key to output.
@@ -314,18 +299,10 @@ public final class Libsecp256k1 {
             if (output.byteSize() != initialOutputLength) {
                 return 0;
             }
-            return secp256k1EcPubkeySerializeNoChecks(context, output, outputlenPtr, pubkey, flags);
+            return (int) secp256k1EcPubkeySerialize.invokeExact(context, output, outputlenPtr, pubkey, flags);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcPubkeySerializeNoChecks(
-            MemorySegment context, MemorySegment output, MemorySegment outputlenPtr, MemorySegment pubkey, int flags)
-            throws Throwable {
-        return (int) secp256k1EcPubkeySerialize.invokeExact(context, output, outputlenPtr, pubkey, flags);
     }
 
     /// Parse signature.
@@ -342,17 +319,10 @@ public final class Libsecp256k1 {
             if (input64.byteSize() != 64) {
                 return 0;
             }
-            return secp256k1EcdsaSignatureParseCompactNoChecks(context, signature, input64);
+            return (int) secp256k1EcdsaSignatureParseCompact.invokeExact(context, signature, input64);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaSignatureParseCompactNoChecks(
-            MemorySegment context, MemorySegment signature, MemorySegment input64) throws Throwable {
-        return (int) secp256k1EcdsaSignatureParseCompact.invokeExact(context, signature, input64);
     }
 
     /// Normalize signature.
@@ -368,17 +338,10 @@ public final class Libsecp256k1 {
             if (sigin.byteSize() != SIGNATURE_BYTES) {
                 return 0;
             }
-            return secp256k1EcdsaSignatureNormalizetNoChecks(context, sigout, sigin);
+            return (int) secp256k1EcdsaSignatureNormalize.invokeExact(context, sigout, sigin);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaSignatureNormalizetNoChecks(
-            MemorySegment context, MemorySegment sigout, MemorySegment sigin) throws Throwable {
-        return (int) secp256k1EcdsaSignatureNormalize.invokeExact(context, sigout, sigin);
     }
 
     /// Verify signature.
@@ -389,27 +352,24 @@ public final class Libsecp256k1 {
     /// @return 1 on success, 0 on error
     public int secp256k1EcdsaVerify(
             MemorySegment context, MemorySegment sig, MemorySegment msghash32, MemorySegment pubkey) {
-        try {
-            if (sig.byteSize() != SIGNATURE_BYTES) {
-                return 0;
-            }
-            if (msghash32.byteSize() != 32) {
-                return 0;
-            }
-            if (pubkey.byteSize() != PUBLIC_KEY_BYTES) {
-                return 0;
-            }
-            return secp256k1EcdsaVerifyNoChecks(context, sig, msghash32, pubkey);
+        if (sig.byteSize() != SIGNATURE_BYTES) {
+            return 0;
+        }
+        if (msghash32.byteSize() != 32) {
+            return 0;
+        }
+        if (pubkey.byteSize() != PUBLIC_KEY_BYTES) {
+            return 0;
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            return (int) secp256k1EcdsaVerify.invokeExact(
+                    ForeignLibrary.toNative(arena, context),
+                    ForeignLibrary.toNative(arena, sig),
+                    ForeignLibrary.toNative(arena, msghash32),
+                    ForeignLibrary.toNative(arena, pubkey));
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaVerifyNoChecks(
-            MemorySegment context, MemorySegment sig, MemorySegment msghash32, MemorySegment pubkey) throws Throwable {
-        return (int) secp256k1EcdsaVerify.invokeExact(context, sig, msghash32, pubkey);
     }
 
     /// Recover pubkey from sig.
@@ -430,17 +390,10 @@ public final class Libsecp256k1 {
             if (msghash32.byteSize() != 32) {
                 return 0;
             }
-            return secp256k1EcdsaRecoverNoChecks(context, pubkey, sig, msghash32);
+            return (int) secp256k1EcdsaRecover.invokeExact(context, pubkey, sig, msghash32);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaRecoverNoChecks(
-            MemorySegment context, MemorySegment pubkey, MemorySegment sig, MemorySegment msghash32) throws Throwable {
-        return (int) secp256k1EcdsaRecover.invokeExact(context, pubkey, sig, msghash32);
     }
 
     /// Parse a compact signature.
@@ -461,17 +414,10 @@ public final class Libsecp256k1 {
             if (recid < 0 || recid > 3) {
                 return 0;
             }
-            return secp256k1EcdsaRecoverableSignatureParseCompactNoChecks(context, sig, input64, recid);
+            return (int) secp256k1EcdsaRecoverableSignatureParseCompact.invokeExact(context, sig, input64, recid);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaRecoverableSignatureParseCompactNoChecks(
-            MemorySegment context, MemorySegment sig, MemorySegment input64, int recid) throws Throwable {
-        return (int) secp256k1EcdsaRecoverableSignatureParseCompact.invokeExact(context, sig, input64, recid);
     }
 
     /// Create a recoverable signature.
@@ -499,23 +445,10 @@ public final class Libsecp256k1 {
             if (seckey.byteSize() != SECRET_KEY_BYTES) {
                 return 0;
             }
-            return secp256k1EcdsaSignRecoverableNoChecks(context, sig, msghash32, seckey, noncefp, ndata);
+            return (int) secp256k1EcdsaSignRecoverable.invokeExact(context, sig, msghash32, seckey, noncefp, ndata);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaSignRecoverableNoChecks(
-            MemorySegment context,
-            MemorySegment sig,
-            MemorySegment msghash32,
-            MemorySegment seckey,
-            MemorySegment noncefp,
-            MemorySegment ndata)
-            throws Throwable {
-        return (int) secp256k1EcdsaSignRecoverable.invokeExact(context, sig, msghash32, seckey, noncefp, ndata);
     }
 
     /// Serialize an ECDSA signature in compact format (64 bytes + recovery id).
@@ -536,16 +469,9 @@ public final class Libsecp256k1 {
             if (sig.byteSize() != RECOVERABLE_SIGNATURE_BYTES) {
                 return 0;
             }
-            return secp256k1EcdsaRecoverableSignatureSerializeCompactNoChecks(context, output64, recid, sig);
+            return (int) secp256k1EcdsaRecoverableSignatureSerializeCompact.invokeExact(context, output64, recid, sig);
         } catch (Throwable t) {
             throw new Libsecp256k1Exception(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaRecoverableSignatureSerializeCompactNoChecks(
-            MemorySegment context, MemorySegment output64, MemorySegment recid, MemorySegment sig) throws Throwable {
-        return (int) secp256k1EcdsaRecoverableSignatureSerializeCompact.invokeExact(context, output64, recid, sig);
     }
 }

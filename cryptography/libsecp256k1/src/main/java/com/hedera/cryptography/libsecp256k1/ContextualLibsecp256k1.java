@@ -54,12 +54,6 @@ public class ContextualLibsecp256k1 {
         return InstanceHolder.LIBSECP256K1.secp256k1EcPubkeyCreate(context, pubkey, seckey);
     }
 
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcPubkeyCreateNoChecks(MemorySegment pubkey, MemorySegment seckey) throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcPubkeyCreate(context, pubkey, seckey);
-    }
-
     /// Parse variable size public key from input into the pubkey.
     /// @param pubkey 64 bytes segment that receives a public key
     /// @param input serialized public key
@@ -67,13 +61,6 @@ public class ContextualLibsecp256k1 {
     /// @return 1 on success, 0 on error
     public int secp256k1EcPubkeyParse(MemorySegment pubkey, MemorySegment input, long inputlen) {
         return InstanceHolder.LIBSECP256K1.secp256k1EcPubkeyParse(context, pubkey, input, inputlen);
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcPubkeyParseNoChecks(MemorySegment pubkey, MemorySegment input, long inputlen)
-            throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcPubkeyParseNoChecks(context, pubkey, input, inputlen);
     }
 
     /// Serialize public key to output.
@@ -87,14 +74,6 @@ public class ContextualLibsecp256k1 {
         return InstanceHolder.LIBSECP256K1.secp256k1EcPubkeySerialize(context, output, outputlenPtr, pubkey, flags);
     }
 
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcPubkeySerializeNoChecks(
-            MemorySegment output, MemorySegment outputlenPtr, MemorySegment pubkey, int flags) throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcPubkeySerializeNoChecks(
-                context, output, outputlenPtr, pubkey, flags);
-    }
-
     /// Parse signature.
     /// @param signature 64 bytes segment that receives a signature
     /// @param input64 64 bytes segment that contains serialized signature to parse
@@ -103,25 +82,12 @@ public class ContextualLibsecp256k1 {
         return InstanceHolder.LIBSECP256K1.secp256k1EcdsaSignatureParseCompact(context, signature, input64);
     }
 
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaSignatureParseCompactNoChecks(MemorySegment signature, MemorySegment input64)
-            throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaSignatureParseCompactNoChecks(context, signature, input64);
-    }
-
     /// Normalize signature.
     /// @param sigout a 64 bytes segment that receives a normalized signature
     /// @param sigin a 64 bytes segment with an input signature, normalized or not
     /// @return 1 if sigin was not normalized, 0 if it was already normalized
     public int secp256k1EcdsaSignatureNormalize(MemorySegment sigout, MemorySegment sigin) {
         return InstanceHolder.LIBSECP256K1.secp256k1EcdsaSignatureNormalize(context, sigout, sigin);
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaSignatureNormalizetNoChecks(MemorySegment sigout, MemorySegment sigin) throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaSignatureNormalizetNoChecks(context, sigout, sigin);
     }
 
     /// Verify signature.
@@ -133,13 +99,6 @@ public class ContextualLibsecp256k1 {
         return InstanceHolder.LIBSECP256K1.secp256k1EcdsaVerify(context, sig, msghash32, pubkey);
     }
 
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaVerifyNoChecks(MemorySegment sig, MemorySegment msghash32, MemorySegment pubkey)
-            throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaVerifyNoChecks(context, sig, msghash32, pubkey);
-    }
-
     /// Recover pubkey from sig.
     /// @param pubkey a 64 bytes segment that receives a public key
     /// @param sig a 65 bytes segment with a recoverable signature
@@ -149,13 +108,6 @@ public class ContextualLibsecp256k1 {
         return InstanceHolder.LIBSECP256K1.secp256k1EcdsaRecover(context, pubkey, sig, msghash32);
     }
 
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaRecoverNoChecks(MemorySegment pubkey, MemorySegment sig, MemorySegment msghash32)
-            throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaRecoverNoChecks(context, pubkey, sig, msghash32);
-    }
-
     /// Parse a compact signature.
     /// @param sig a 65 bytes segment that receives a recoverable signature
     /// @param input64 a 64 bytes compact signature
@@ -163,14 +115,6 @@ public class ContextualLibsecp256k1 {
     /// @return 1 on success, 0 on error
     public int secp256k1EcdsaRecoverableSignatureParseCompact(MemorySegment sig, MemorySegment input64, int recid) {
         return InstanceHolder.LIBSECP256K1.secp256k1EcdsaRecoverableSignatureParseCompact(context, sig, input64, recid);
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaRecoverableSignatureParseCompactNoChecks(
-            MemorySegment sig, MemorySegment input64, int recid) throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaRecoverableSignatureParseCompactNoChecks(
-                context, sig, input64, recid);
     }
 
     /// Create a recoverable signature.
@@ -190,19 +134,6 @@ public class ContextualLibsecp256k1 {
                 context, sig, msghash32, seckey, noncefp, ndata);
     }
 
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaSignRecoverableNoChecks(
-            MemorySegment sig,
-            MemorySegment msghash32,
-            MemorySegment seckey,
-            MemorySegment noncefp,
-            MemorySegment ndata)
-            throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaSignRecoverableNoChecks(
-                context, sig, msghash32, seckey, noncefp, ndata);
-    }
-
     /// Serialize an ECDSA signature in compact format (64 bytes + recovery id).
     /// @param output64 a 64 bytes segment that receives the signature
     /// @param recid a pointer to integer that receives recovery id - 0, 1, 2, or 3
@@ -211,14 +142,6 @@ public class ContextualLibsecp256k1 {
     public int secp256k1EcdsaRecoverableSignatureSerializeCompact(
             MemorySegment output64, MemorySegment recid, MemorySegment sig) {
         return InstanceHolder.LIBSECP256K1.secp256k1EcdsaRecoverableSignatureSerializeCompact(
-                context, output64, recid, sig);
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int secp256k1EcdsaRecoverableSignatureSerializeCompactNoChecks(
-            MemorySegment output64, MemorySegment recid, MemorySegment sig) throws Throwable {
-        return InstanceHolder.LIBSECP256K1.secp256k1EcdsaRecoverableSignatureSerializeCompactNoChecks(
                 context, output64, recid, sig);
     }
 }

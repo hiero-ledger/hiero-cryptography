@@ -99,29 +99,6 @@ public class LibsodiumBench {
 
     @Benchmark
     @OperationsPerInvocation(INVOCATIONS)
-    public void cryptoSignDetachedNoChecks(final LibsodiumState state, final Blackhole blackhole) throws Throwable {
-        for (int i = 0; i < INVOCATIONS; i++) {
-            blackhole.consume(LIBSODIUM.cryptoSignDetachedNoChecks(
-                    MemorySegment.ofArray(state.sig),
-                    MemorySegment.NULL,
-                    MemorySegment.ofArray(state.msg),
-                    state.msg.length,
-                    MemorySegment.ofArray(state.sk)));
-        }
-    }
-
-    @Benchmark
-    @OperationsPerInvocation(INVOCATIONS)
-    public void cryptoSignDetachedNoChecks_MemorySegments(final LibsodiumState state, final Blackhole blackhole)
-            throws Throwable {
-        for (int i = 0; i < INVOCATIONS; i++) {
-            blackhole.consume(LIBSODIUM.cryptoSignDetachedNoChecks(
-                    state.sigSeg, MemorySegment.NULL, state.msgSeg, state.msg.length, state.skSeg));
-        }
-    }
-
-    @Benchmark
-    @OperationsPerInvocation(INVOCATIONS)
     public void cryptoSignVerifyDetached(final LibsodiumState state, final Blackhole blackhole) throws Throwable {
         for (int i = 0; i < INVOCATIONS; i++) {
             blackhole.consume(LIBSODIUM.cryptoSignVerifyDetached(
@@ -139,29 +116,6 @@ public class LibsodiumBench {
         for (int i = 0; i < INVOCATIONS; i++) {
             blackhole.consume(
                     LIBSODIUM.cryptoSignVerifyDetached(state.sigSeg, state.msgSeg, state.msg.length, state.pkSeg));
-        }
-    }
-
-    @Benchmark
-    @OperationsPerInvocation(INVOCATIONS)
-    public void cryptoSignVerifyDetachedNoChecks(final LibsodiumState state, final Blackhole blackhole)
-            throws Throwable {
-        for (int i = 0; i < INVOCATIONS; i++) {
-            blackhole.consume(LIBSODIUM.cryptoSignVerifyDetachedNoChecks(
-                    MemorySegment.ofArray(state.sig),
-                    MemorySegment.ofArray(state.msg),
-                    state.msg.length,
-                    MemorySegment.ofArray(state.pk)));
-        }
-    }
-
-    @Benchmark
-    @OperationsPerInvocation(INVOCATIONS)
-    public void cryptoSignVerifyDetachedNoChecks_MemorySegments(final LibsodiumState state, final Blackhole blackhole)
-            throws Throwable {
-        for (int i = 0; i < INVOCATIONS; i++) {
-            blackhole.consume(LIBSODIUM.cryptoSignVerifyDetachedNoChecks(
-                    state.sigSeg, state.msgSeg, state.msg.length, state.pkSeg));
         }
     }
 

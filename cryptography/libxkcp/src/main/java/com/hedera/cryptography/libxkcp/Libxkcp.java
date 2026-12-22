@@ -88,11 +88,11 @@ public final class Libxkcp {
         final SymbolLookup lookup = library.lookup(Libxkcp.class, Arena.global());
         final Linker linker = Linker.nativeLinker();
 
-        this.hieroSizeofKeccakHashInstance = ForeignLibrary.find(
+        this.hieroSizeofKeccakHashInstance = ForeignLibrary.findCritical(
                 lookup, linker, "Hiero_sizeof_Keccak_HashInstance", FunctionDescriptor.of(C_SIZE_T));
         this.sizeOfKeccakHashInstance = Math.toIntExact(hieroSizeofKeccakHashInstance());
 
-        this.keccakHashInitialize = ForeignLibrary.find(
+        this.keccakHashInitialize = ForeignLibrary.findCritical(
                 lookup,
                 linker,
                 "Keccak_HashInitialize",
@@ -103,12 +103,12 @@ public final class Libxkcp {
                         ValueLayout.JAVA_INT,
                         ValueLayout.JAVA_INT,
                         ValueLayout.JAVA_BYTE));
-        this.keccakHashUpdate = ForeignLibrary.find(
+        this.keccakHashUpdate = ForeignLibrary.findCritical(
                 lookup,
                 linker,
                 "Keccak_HashUpdate",
                 FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, C_SIZE_T));
-        this.keccakHashFinal = ForeignLibrary.find(
+        this.keccakHashFinal = ForeignLibrary.findCritical(
                 lookup,
                 linker,
                 "Keccak_HashFinal",
@@ -118,16 +118,10 @@ public final class Libxkcp {
     /// Return the size of the native `Keccak_HashInstance` struct.
     public long hieroSizeofKeccakHashInstance() {
         try {
-            return hieroSizeofKeccakHashInstanceNoChecks();
+            return (long) hieroSizeofKeccakHashInstance.invokeExact();
         } catch (Throwable t) {
             throw new LibxkcpException(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public long hieroSizeofKeccakHashInstanceNoChecks() throws Throwable {
-        return (long) hieroSizeofKeccakHashInstance.invokeExact();
     }
 
     /// Initialize the Keccak[r, c] sponge function instance used in sequential hashing mode.
@@ -143,17 +137,10 @@ public final class Libxkcp {
         }
 
         try {
-            return keccakHashInitializeNoChecks(hashInstance, rate, capacity, hashbitlen, delimitedSuffix);
+            return (int) keccakHashInitialize.invokeExact(hashInstance, rate, capacity, hashbitlen, delimitedSuffix);
         } catch (Throwable t) {
             throw new LibxkcpException(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int keccakHashInitializeNoChecks(
-            MemorySegment hashInstance, int rate, int capacity, int hashbitlen, byte delimitedSuffix) throws Throwable {
-        return (int) keccakHashInitialize.invokeExact(hashInstance, rate, capacity, hashbitlen, delimitedSuffix);
     }
 
     /// Give input data to be absorbed.
@@ -176,17 +163,10 @@ public final class Libxkcp {
         }
 
         try {
-            return keccakHashUpdateNoChecks(hashInstance, data, databitlen);
+            return (int) keccakHashUpdate.invokeExact(hashInstance, data, databitlen);
         } catch (Throwable t) {
             throw new LibxkcpException(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int keccakHashUpdateNoChecks(MemorySegment hashInstance, MemorySegment data, long databitlen)
-            throws Throwable {
-        return (int) keccakHashUpdate.invokeExact(hashInstance, data, databitlen);
     }
 
     /// Get output bits if the length was specified when calling `keccakHashInitialize()`.
@@ -203,15 +183,9 @@ public final class Libxkcp {
         // -dependent.
 
         try {
-            return keccakHashFinalNoChecks(hashInstance, hashval);
+            return (int) keccakHashFinal.invokeExact(hashInstance, hashval);
         } catch (Throwable t) {
             throw new LibxkcpException(t);
         }
-    }
-
-    /// A fast, unsafe version of the method that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int keccakHashFinalNoChecks(MemorySegment hashInstance, MemorySegment hashval) throws Throwable {
-        return (int) keccakHashFinal.invokeExact(hashInstance, hashval);
     }
 }

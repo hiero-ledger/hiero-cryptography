@@ -105,13 +105,13 @@ public class MLDSA {
         final SymbolLookup lookup = library.lookup(MLDSA.class, Arena.global());
         final Linker linker = Linker.nativeLinker();
 
-        this.mldsaKeypair = ForeignLibrary.findNoncritical(
+        this.mldsaKeypair = ForeignLibrary.find(
                 lookup,
                 linker,
                 "mldsa_keypair",
                 FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-        this.mldsaSignature = ForeignLibrary.findNoncritical(
+        this.mldsaSignature = ForeignLibrary.find(
                 lookup,
                 linker,
                 "mldsa_signature",
@@ -124,7 +124,7 @@ public class MLDSA {
                         C_SIZE_T,
                         ValueLayout.ADDRESS));
 
-        this.mldsaVerify = ForeignLibrary.findNoncritical(
+        this.mldsaVerify = ForeignLibrary.find(
                 lookup,
                 linker,
                 "mldsa_verify",
@@ -155,13 +155,11 @@ public class MLDSA {
                 try {
                     ret = (int) mldsaKeypair.invokeExact(npk, nsk);
                     if (ret == 0) {
-                        // Comparison by instance by design, per the ForeignLibrary.toNative() contract
-                        if (pk != npk) pk.copyFrom(npk);
-                        if (sk != nsk) sk.copyFrom(nsk);
+                        ForeignLibrary.fromNative(pk, npk);
+                        ForeignLibrary.fromNative(sk, nsk);
                     }
                 } finally {
-                    // Don't leave the secret key in freed native memory
-                    if (sk != nsk) nsk.fill((byte) 0);
+                    ForeignLibrary.zeroOutNative(sk, nsk);
                 }
             }
         } catch (Throwable ex) {
@@ -205,12 +203,10 @@ public class MLDSA {
                             ctx.byteSize(),
                             nsk);
                     if (ret == 0) {
-                        // Comparison by instance by design, per the ForeignLibrary.toNative() contract
-                        if (sig != nsig) sig.copyFrom(nsig);
+                        ForeignLibrary.fromNative(sig, nsig);
                     }
                 } finally {
-                    // Don't leave the secret key in freed native memory
-                    if (sk != nsk) nsk.fill((byte) 0);
+                    ForeignLibrary.zeroOutNative(sk, nsk);
                 }
             }
         } catch (Throwable ex) {

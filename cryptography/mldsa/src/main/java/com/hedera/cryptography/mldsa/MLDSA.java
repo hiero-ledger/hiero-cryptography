@@ -82,6 +82,31 @@ public class MLDSA {
         }
     }
 
+    /// Determine the name of the native library based on CPU arch/capabilities
+    /// and any restrictions set in system properties.
+    private static String composeLibraryName(int level) {
+        final String baseName = "mldsa" + level;
+
+        final AVXUtil.AVXLevel supportedLevel = AVXUtil.getAVXLevel();
+        final AVXUtil.AVXLevel maxLevel =
+                switch (System.getProperty("com.hiero.cryptography.mldsa.avx.max", "")) {
+                    case "none" -> AVXUtil.AVXLevel.NONE;
+                    case "avx2" -> AVXUtil.AVXLevel.AVX2;
+                    // cover "avx512", undefined, or a random value, which all mean unrestricted:
+                    default -> AVXUtil.AVXLevel.AVX512;
+                };
+
+        if (supportedLevel == AVXUtil.AVXLevel.NONE || maxLevel == AVXUtil.AVXLevel.NONE) {
+            return baseName;
+        }
+
+        if (supportedLevel == AVXUtil.AVXLevel.AVX2 || maxLevel == AVXUtil.AVXLevel.AVX2) {
+            return baseName + "avx2";
+        }
+
+        return baseName + "avx512";
+    }
+
     /// int _mldsa_keypair(pk[], sk[])
     private final MethodHandle mldsaKeypair;
     /// int _mldsa_signature(sig[], m[], mlen, ctx[], ctxlen (<=255), sk[]);
@@ -93,8 +118,8 @@ public class MLDSA {
     private MLDSA(Level level) {
         this.level = level;
 
-        final ForeignLibrary library =
-                ForeignLibrary.withName("mldsa" + level.level, Map.of(), NativeLibrary.DEFAULT_LIB_EXTENSIONS);
+        final ForeignLibrary library = ForeignLibrary.withName(
+                composeLibraryName(level.level), Map.of(), NativeLibrary.DEFAULT_LIB_EXTENSIONS);
 
         // Open the package to allow access to the native library
         // This can be done in module-info.java as well, but by default the compiler complains since there are no

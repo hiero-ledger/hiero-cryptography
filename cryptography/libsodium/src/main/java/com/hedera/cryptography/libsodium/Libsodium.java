@@ -59,12 +59,11 @@ public final class Libsodium {
         final SymbolLookup lookup = library.lookup(Libsodium.class, Arena.global());
         final Linker linker = Linker.nativeLinker();
 
-        this.cryptoSignKeypair = lookup.find("crypto_sign_keypair")
-                .map(symbol -> linker.downcallHandle(
-                        symbol,
-                        FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
-                        Linker.Option.critical(true)))
-                .orElseThrow(() -> new IllegalStateException("Function 'crypto_sign_keypair' not found"));
+        this.cryptoSignKeypair = ForeignLibrary.find(
+                lookup,
+                linker,
+                "crypto_sign_keypair",
+                FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
         this.cryptoSignSeedKeypair = ForeignLibrary.find(
                 lookup,
@@ -73,30 +72,28 @@ public final class Libsodium {
                 FunctionDescriptor.of(
                         ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-        this.cryptoSignDetached = lookup.find("crypto_sign_detached")
-                .map(symbol -> linker.downcallHandle(
-                        symbol,
-                        FunctionDescriptor.of(
-                                ValueLayout.JAVA_INT,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.JAVA_LONG,
-                                ValueLayout.ADDRESS),
-                        Linker.Option.critical(true)))
-                .orElseThrow(() -> new IllegalStateException("Function 'crypto_sign_detached' not found"));
+        this.cryptoSignDetached = ForeignLibrary.find(
+                lookup,
+                linker,
+                "crypto_sign_detached",
+                FunctionDescriptor.of(
+                        ValueLayout.JAVA_INT,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.JAVA_LONG,
+                        ValueLayout.ADDRESS));
 
-        this.cryptoSignVerifyDetached = lookup.find("crypto_sign_verify_detached")
-                .map(symbol -> linker.downcallHandle(
-                        symbol,
-                        FunctionDescriptor.of(
-                                ValueLayout.JAVA_INT,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.ADDRESS,
-                                ValueLayout.JAVA_LONG,
-                                ValueLayout.ADDRESS),
-                        Linker.Option.critical(true)))
-                .orElseThrow(() -> new IllegalStateException("Function 'crypto_sign_verify_detached' not found"));
+        this.cryptoSignVerifyDetached = ForeignLibrary.find(
+                lookup,
+                linker,
+                "crypto_sign_verify_detached",
+                FunctionDescriptor.of(
+                        ValueLayout.JAVA_INT,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.ADDRESS,
+                        ValueLayout.JAVA_LONG,
+                        ValueLayout.ADDRESS));
     }
 
     /// Libsodium crypto_sign_keypair API to generate a key pair.
@@ -113,17 +110,22 @@ public final class Libsodium {
                     "sk must be " + ED25519_SECRETKEYBYTES + " bytes long, got: " + sk.byteSize());
         }
 
-        try {
-            return cryptoSignKeypairNoChecks(pk, sk);
+        try (Arena arena = Arena.ofConfined()) {
+            final MemorySegment npk = ForeignLibrary.toNative(arena, pk);
+            final MemorySegment nsk = ForeignLibrary.toNative(arena, sk);
+            try {
+                int ret = (int) cryptoSignKeypair.invokeExact(npk, nsk);
+                if (ret == 0) {
+                    ForeignLibrary.fromNative(pk, npk);
+                    ForeignLibrary.fromNative(sk, nsk);
+                }
+                return ret;
+            } finally {
+                ForeignLibrary.zeroOutNative(sk, nsk);
+            }
         } catch (Throwable t) {
             throw new LibsodiumException(t);
         }
-    }
-
-    /// A fast, unsafe version of cryptoSignKeypair that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int cryptoSignKeypairNoChecks(final MemorySegment pk, final MemorySegment sk) throws Throwable {
-        return (int) cryptoSignKeypair.invokeExact(pk, sk);
     }
 
     /// Libsodium crypto_sign_seed_keypair API to generate a key pair from a seed.
@@ -145,18 +147,24 @@ public final class Libsodium {
                     "seed must be " + ED25519_SEEDBYTES + " bytes long, got: " + seed.byteSize());
         }
 
-        try {
-            return cryptoSignSeedKeypairNoChecks(pk, sk, seed);
+        try (Arena arena = Arena.ofConfined()) {
+            final MemorySegment npk = ForeignLibrary.toNative(arena, pk);
+            final MemorySegment nsk = ForeignLibrary.toNative(arena, sk);
+            final MemorySegment nseed = ForeignLibrary.toNative(arena, seed);
+            try {
+                int ret = (int) cryptoSignSeedKeypair.invokeExact(npk, nsk, nseed);
+                if (ret == 0) {
+                    ForeignLibrary.fromNative(pk, npk);
+                    ForeignLibrary.fromNative(sk, nsk);
+                }
+                return ret;
+            } finally {
+                ForeignLibrary.zeroOutNative(seed, nseed);
+                ForeignLibrary.zeroOutNative(sk, nsk);
+            }
         } catch (Throwable t) {
             throw new LibsodiumException(t);
         }
-    }
-
-    /// A fast, unsafe version of cryptoSignSeedKeypair that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int cryptoSignSeedKeypairNoChecks(final MemorySegment pk, final MemorySegment sk, final MemorySegment seed)
-            throws Throwable {
-        return (int) cryptoSignSeedKeypair.invokeExact(pk, sk, seed);
     }
 
     /// Libsodium crypto_sign_detached API to sign a message.
@@ -187,23 +195,26 @@ public final class Libsodium {
             return 5;
         }
 
-        try {
-            return cryptoSignDetachedNoChecks(sig, siglenP, m, mlen, sk);
+        try (Arena arena = Arena.ofConfined()) {
+            final MemorySegment nsig = ForeignLibrary.toNative(arena, sig);
+            final MemorySegment nsk = ForeignLibrary.toNative(arena, sk);
+            final MemorySegment nsiglenP = ForeignLibrary.toNative(arena, siglenP);
+            try {
+                int ret = (int)
+                        cryptoSignDetached.invokeExact(nsig, nsiglenP, ForeignLibrary.toNative(arena, m), mlen, nsk);
+                if (ret == 0) {
+                    ForeignLibrary.fromNative(sig, nsig);
+                }
+                // A client code could in theory ignore the returned error code and use the siglen instead,
+                // so we copy it unconditionally:
+                ForeignLibrary.fromNative(siglenP, nsiglenP);
+                return ret;
+            } finally {
+                ForeignLibrary.zeroOutNative(sk, nsk);
+            }
         } catch (Throwable t) {
             throw new LibsodiumException(t);
         }
-    }
-
-    /// A fast, unsafe version of cryptoSignDetached that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int cryptoSignDetachedNoChecks(
-            final MemorySegment sig,
-            MemorySegment siglenP,
-            final MemorySegment m,
-            final long mlen,
-            final MemorySegment sk)
-            throws Throwable {
-        return (int) cryptoSignDetached.invokeExact(sig, siglenP, m, mlen, sk);
     }
 
     /// Libsodium crypto_sign_verify_detached API to sign a message.
@@ -227,17 +238,14 @@ public final class Libsodium {
             return 4;
         }
 
-        try {
-            return cryptoSignVerifyDetachedNoChecks(sig, m, mlen, pk);
+        try (Arena arena = Arena.ofConfined()) {
+            return (int) cryptoSignVerifyDetached.invokeExact(
+                    ForeignLibrary.toNative(arena, sig),
+                    ForeignLibrary.toNative(arena, m),
+                    mlen,
+                    ForeignLibrary.toNative(arena, pk));
         } catch (Throwable t) {
             throw new LibsodiumException(t);
         }
-    }
-
-    /// A fast, unsafe version of cryptoSignVerifyDetached that doesn't validate arguments.
-    /// May crash in native code, but is faster if the caller knows what it's doing.
-    public int cryptoSignVerifyDetachedNoChecks(
-            final MemorySegment sig, final MemorySegment m, final long mlen, final MemorySegment pk) throws Throwable {
-        return (int) cryptoSignVerifyDetached.invokeExact(sig, m, mlen, pk);
     }
 }

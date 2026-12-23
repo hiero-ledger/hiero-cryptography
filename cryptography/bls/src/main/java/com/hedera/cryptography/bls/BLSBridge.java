@@ -131,11 +131,13 @@ public class BLSBridge {
     private void callExact(
             MethodHandle method, MemorySegment input, int inputSize, MemorySegment output, int outputSize) {
         ensureExact(input, inputSize, output, outputSize);
-        try {
-            int ret = (int) method.invokeExact(input, output);
+        try (Arena arena = Arena.ofConfined()) {
+            final MemorySegment noutput = ForeignLibrary.toNative(arena, output);
+            int ret = (int) method.invokeExact(ForeignLibrary.toNative(arena, input), noutput);
             if (ret != 0) {
                 throw new BLSException(ret);
             }
+            ForeignLibrary.fromNative(output, noutput);
         } catch (Throwable e) {
             if (e instanceof BLSException be) {
                 throw be;
@@ -147,11 +149,14 @@ public class BLSBridge {
     private void callMultiple(
             MethodHandle method, MemorySegment input, int inputSizeFactor, MemorySegment output, int outputSize) {
         ensureMultiple(input, inputSizeFactor, output, outputSize);
-        try {
-            int ret = (int) method.invokeExact(input, Math.toIntExact(input.byteSize()), output);
+        try (Arena arena = Arena.ofConfined()) {
+            final MemorySegment noutput = ForeignLibrary.toNative(arena, output);
+            int ret = (int) method.invokeExact(
+                    ForeignLibrary.toNative(arena, input), Math.toIntExact(input.byteSize()), noutput);
             if (ret != 0) {
                 throw new BLSException(ret);
             }
+            ForeignLibrary.fromNative(output, noutput);
         } catch (Throwable e) {
             if (e instanceof BLSException be) {
                 throw be;
